@@ -26,6 +26,13 @@ final class EventsTests: XCTestCase {
         XCTAssertTrue(shouldReplaceStatus(getStatus("a", 3), getStatus("b", 1)))
     }
 
+    func testIsStatusChanged() {
+        XCTAssertTrue(isStatusChanged(nil, getStatus("a", 1)))
+        XCTAssertTrue(isStatusChanged(getStatus("a", 1), getStatus("a", 2)))
+        XCTAssertTrue(isStatusChanged(getStatus("a", 1), getStatus("b", 1)))
+        XCTAssertFalse(isStatusChanged(getStatus("a", 1), getStatus("a", 1)))
+    }
+
     func testStatusStore() {
         let changes = Mutex(0)
         let s = StatusStore { changes.withLock { $0 += 1 } }

@@ -22,7 +22,7 @@ final class SettingsTests: XCTestCase {
             settings.connectionOptions.mtu = 1400
 
             XCTAssertEqual(
-                DomainSettingsForm(autoConnect: true, tunnelMode: .quicv0, dnsMode: .full, l3Mode: .both, mtu: "1400"),
+                DomainSettingsForm(autoConnect: true, tunnelMode: .quicv0, dnsMode: .full, l3Mode: .both),
                 getDomainSettingsForm(settings)
             )
         }
@@ -37,24 +37,6 @@ final class SettingsTests: XCTestCase {
             settings.connectionOptions.l3Mode = .UNRECOGNIZED(9)
             XCTAssertEqual(.unspecified, getDomainSettingsForm(settings).tunnelMode)
             XCTAssertEqual(.unspecified, getDomainSettingsForm(settings).l3Mode)
-        }
-    }
-
-    func testValidateDomainSettingsForm() {
-        XCTAssertNil(validateDomainSettingsForm(DomainSettingsForm()))
-        XCTAssertNil(validateDomainSettingsForm(DomainSettingsForm(mtu: " ")))
-        XCTAssertNil(validateDomainSettingsForm(DomainSettingsForm(l3Mode: .v4, mtu: "576")))
-        XCTAssertNil(validateDomainSettingsForm(DomainSettingsForm(mtu: "1280")))
-        XCTAssertNil(validateDomainSettingsForm(DomainSettingsForm(mtu: "1500")))
-        XCTAssertEqual("The MTU must be between 576 and 1500", validateDomainSettingsForm(DomainSettingsForm(mtu: "575")))
-        XCTAssertEqual("The MTU must be between 576 and 1500", validateDomainSettingsForm(DomainSettingsForm(mtu: "1501")))
-        XCTAssertEqual("The MTU must be between 576 and 1500", validateDomainSettingsForm(DomainSettingsForm(mtu: "abc")))
-
-        for itm: Daemonv1.ConnectionOptions.L3Mode in [.unspecified, .both, .v6] {
-            XCTAssertEqual(
-                "The MTU must be at least 1280 unless the IPv4 only mode is used",
-                validateDomainSettingsForm(DomainSettingsForm(l3Mode: itm, mtu: "1279"))
-            )
         }
     }
 
@@ -83,15 +65,17 @@ final class SettingsTests: XCTestCase {
                 autoConnect: true,
                 tunnelMode: .wireguard,
                 dnsMode: .disabled,
-                l3Mode: .v4,
-                mtu: " 1280 "
+                l3Mode: .v4
             )
             let ret = toDomainSettings("example.com", form)
-            XCTAssertEqual(1280, ret.connectionOptions.mtu)
+            XCTAssertEqual(form, getDomainSettingsForm(ret))
+        }
+        do {
+            var settings = Daemonv1.DomainSettings()
+            settings.connectionOptions.mtu = 576
 
-            var expected = form
-            expected.mtu = "1280"
-            XCTAssertEqual(expected, getDomainSettingsForm(ret))
+            let ret = toDomainSettings("example.com", getDomainSettingsForm(settings))
+            XCTAssertEqual(0, ret.connectionOptions.mtu)
         }
     }
 }

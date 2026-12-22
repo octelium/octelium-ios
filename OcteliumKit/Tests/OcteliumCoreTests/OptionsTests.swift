@@ -40,7 +40,6 @@ final class OptionsTests: XCTestCase {
             XCTAssertEqual(.v6, ret.l3Mode)
             XCTAssertEqual(.wireguard, ret.tunnelMode)
             XCTAssertEqual(.default, ret.dnsMode)
-            XCTAssertEqual(0, ret.mtu)
         }
 
         do {
@@ -49,13 +48,11 @@ final class OptionsTests: XCTestCase {
             o.tunnelMode = .quicv0
             o.implementationMode = .tun
             o.dns.mode = .full
-            o.mtu = 1400
 
             let ret = try getConnectOptions(o)
             XCTAssertEqual(.both, ret.l3Mode)
             XCTAssertEqual(.quicv0, ret.tunnelMode)
             XCTAssertEqual(.full, ret.dnsMode)
-            XCTAssertEqual(1400, ret.mtu)
         }
 
         assertInvalid("Unsupported implementationMode on this platform: 1") {
@@ -76,10 +73,10 @@ final class OptionsTests: XCTestCase {
             _ = try getConnectOptions(o)
         }
 
-        assertInvalid("The MTU must be between 576 and 1500") {
+        for mtu: Int32 in [576, 1400, 9000] {
             var o = Daemonv1.ConnectionOptions()
-            o.mtu = 9000
-            _ = try getConnectOptions(o)
+            o.mtu = mtu
+            XCTAssertEqual(try getConnectOptions(nil), try getConnectOptions(o))
         }
 
         assertInvalid("Unsupported tunnelMode: 7") {

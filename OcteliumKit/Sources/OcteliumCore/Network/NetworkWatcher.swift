@@ -39,6 +39,14 @@ public final class NetworkWatcher: Sendable {
         }
     }
 
+    public func verify() {
+        state.withLock { st in
+            for itm in st.subscribers.values {
+                itm.yield(st.current)
+            }
+        }
+    }
+
     public func updates() -> AsyncStream<NetworkState> {
         let (ret, cont) = AsyncStream.makeStream(of: NetworkState.self, bufferingPolicy: .bufferingNewest(1))
 

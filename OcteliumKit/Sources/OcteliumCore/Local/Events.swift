@@ -43,6 +43,14 @@ public func shouldReplaceStatus(_ cur: Daemonv1.GetStatusResponse?, _ next: Daem
     return next.revision >= cur.revision
 }
 
+public func isStatusChanged(_ cur: Daemonv1.GetStatusResponse?, _ next: Daemonv1.GetStatusResponse) -> Bool {
+    guard let cur else {
+        return true
+    }
+
+    return cur.instanceID != next.instanceID || cur.revision != next.revision
+}
+
 public enum LogLevel: Int, Codable, Comparable, CaseIterable, Sendable {
     case debug = 1
     case info = 2

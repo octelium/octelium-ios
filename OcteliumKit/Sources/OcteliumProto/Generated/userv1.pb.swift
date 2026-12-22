@@ -421,6 +421,10 @@ public nonisolated struct Octelium_Api_Main_User_V1_ConnectRequest: Sendable {
 
     public var eSocks5Port: Int32 = 0
 
+    /// WireguardPresharedKey requests the Cluster to use WireGuard preshared
+    /// keys for the Connection. It is ignored by QUICv0-based Connections.
+    public var wireguardPresharedKey: Bool = false
+
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
     public nonisolated enum L3Mode: SwiftProtobuf.Enum, Swift.CaseIterable {
@@ -664,6 +668,11 @@ public nonisolated struct Octelium_Api_Main_User_V1_Gateway: Sendable {
     /// KeepAliveSeconds is the number of seconds to periodically send
     /// WireGuard's keepalive packets.
     public var keepAliveSeconds: Int32 = 0
+
+    /// UsePresharedKey means that the Gateway uses a WireGuard preshared key
+    /// for every Connection whose ConnectionState has a
+    /// WireguardPresharedKeyRoot.
+    public var usePresharedKey: Bool = false
 
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -909,6 +918,11 @@ public nonisolated struct Octelium_Api_Main_User_V1_ConnectionState: Sendable {
   public var hasCidr: Bool {self._cidr != nil}
   /// Clears the value of `cidr`. Subsequent reads from it will return its default value.
   public mutating func clearCidr() {self._cidr = nil}
+
+  /// WireguardPresharedKeyRoot is the secret from which the client derives the
+  /// WireGuard preshared key of every Gateway that uses preshared keys. It is
+  /// only set when requested by the client and enabled by the Cluster.
+  public var wireguardPresharedKeyRoot: Data = Data()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2222,7 +2236,7 @@ nonisolated extension Octelium_Api_Main_User_V1_ConnectRequest: SwiftProtobuf.Me
 
 nonisolated extension Octelium_Api_Main_User_V1_ConnectRequest.Initialize: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Octelium_Api_Main_User_V1_ConnectRequest.protoMessageName + ".Initialize"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}l3Mode\0\u{1}serviceOptions\0\u{1}connectionType\0\u{1}publishedServices\0\u{1}ignoreDNS\0\u{1}eSSHEnable\0\u{1}eSSHPort\0\u{1}eSOCKS5Enable\0\u{1}eSOCKS5Port\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}l3Mode\0\u{1}serviceOptions\0\u{1}connectionType\0\u{1}publishedServices\0\u{1}ignoreDNS\0\u{1}eSSHEnable\0\u{1}eSSHPort\0\u{1}eSOCKS5Enable\0\u{1}eSOCKS5Port\0\u{1}wireguardPresharedKey\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2239,6 +2253,7 @@ nonisolated extension Octelium_Api_Main_User_V1_ConnectRequest.Initialize: Swift
       case 7: try { try decoder.decodeSingularInt32Field(value: &self.eSshport) }()
       case 8: try { try decoder.decodeSingularBoolField(value: &self.eSocks5Enable) }()
       case 9: try { try decoder.decodeSingularInt32Field(value: &self.eSocks5Port) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.wireguardPresharedKey) }()
       default: break
       }
     }
@@ -2276,6 +2291,9 @@ nonisolated extension Octelium_Api_Main_User_V1_ConnectRequest.Initialize: Swift
     if self.eSocks5Port != 0 {
       try visitor.visitSingularInt32Field(value: self.eSocks5Port, fieldNumber: 9)
     }
+    if self.wireguardPresharedKey != false {
+      try visitor.visitSingularBoolField(value: self.wireguardPresharedKey, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2289,6 +2307,7 @@ nonisolated extension Octelium_Api_Main_User_V1_ConnectRequest.Initialize: Swift
     if lhs.eSshport != rhs.eSshport {return false}
     if lhs.eSocks5Enable != rhs.eSocks5Enable {return false}
     if lhs.eSocks5Port != rhs.eSocks5Port {return false}
+    if lhs.wireguardPresharedKey != rhs.wireguardPresharedKey {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2550,7 +2569,7 @@ nonisolated extension Octelium_Api_Main_User_V1_Gateway: SwiftProtobuf.Message, 
 
 nonisolated extension Octelium_Api_Main_User_V1_Gateway.WireGuard: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Octelium_Api_Main_User_V1_Gateway.protoMessageName + ".WireGuard"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}port\0\u{1}publicKey\0\u{1}keepAliveSeconds\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}port\0\u{1}publicKey\0\u{1}keepAliveSeconds\0\u{1}usePresharedKey\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2561,6 +2580,7 @@ nonisolated extension Octelium_Api_Main_User_V1_Gateway.WireGuard: SwiftProtobuf
       case 1: try { try decoder.decodeSingularInt32Field(value: &self.port) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.publicKey) }()
       case 3: try { try decoder.decodeSingularInt32Field(value: &self.keepAliveSeconds) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.usePresharedKey) }()
       default: break
       }
     }
@@ -2576,6 +2596,9 @@ nonisolated extension Octelium_Api_Main_User_V1_Gateway.WireGuard: SwiftProtobuf
     if self.keepAliveSeconds != 0 {
       try visitor.visitSingularInt32Field(value: self.keepAliveSeconds, fieldNumber: 3)
     }
+    if self.usePresharedKey != false {
+      try visitor.visitSingularBoolField(value: self.usePresharedKey, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2583,6 +2606,7 @@ nonisolated extension Octelium_Api_Main_User_V1_Gateway.WireGuard: SwiftProtobuf
     if lhs.port != rhs.port {return false}
     if lhs.publicKey != rhs.publicKey {return false}
     if lhs.keepAliveSeconds != rhs.keepAliveSeconds {return false}
+    if lhs.usePresharedKey != rhs.usePresharedKey {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2757,7 +2781,7 @@ nonisolated extension Octelium_Api_Main_User_V1_HostedService.Upstream: SwiftPro
 
 nonisolated extension Octelium_Api_Main_User_V1_ConnectionState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ConnectionState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mtu\0\u{1}x25519Key\0\u{1}ed25519Key\0\u{1}addresses\0\u{1}gateways\0\u{1}dns\0\u{1}serviceConfigs\0\u{1}l3Mode\0\u{1}serviceOptions\0\u{1}cidr\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mtu\0\u{1}x25519Key\0\u{1}ed25519Key\0\u{1}addresses\0\u{1}gateways\0\u{1}dns\0\u{1}serviceConfigs\0\u{1}l3Mode\0\u{1}serviceOptions\0\u{1}cidr\0\u{1}wireguardPresharedKeyRoot\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2775,6 +2799,7 @@ nonisolated extension Octelium_Api_Main_User_V1_ConnectionState: SwiftProtobuf.M
       case 8: try { try decoder.decodeSingularEnumField(value: &self.l3Mode) }()
       case 9: try { try decoder.decodeSingularMessageField(value: &self._serviceOptions) }()
       case 10: try { try decoder.decodeSingularMessageField(value: &self._cidr) }()
+      case 11: try { try decoder.decodeSingularBytesField(value: &self.wireguardPresharedKeyRoot) }()
       default: break
       }
     }
@@ -2815,6 +2840,9 @@ nonisolated extension Octelium_Api_Main_User_V1_ConnectionState: SwiftProtobuf.M
     try { if let v = self._cidr {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
     } }()
+    if !self.wireguardPresharedKeyRoot.isEmpty {
+      try visitor.visitSingularBytesField(value: self.wireguardPresharedKeyRoot, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2829,6 +2857,7 @@ nonisolated extension Octelium_Api_Main_User_V1_ConnectionState: SwiftProtobuf.M
     if lhs.l3Mode != rhs.l3Mode {return false}
     if lhs._serviceOptions != rhs._serviceOptions {return false}
     if lhs._cidr != rhs._cidr {return false}
+    if lhs.wireguardPresharedKeyRoot != rhs.wireguardPresharedKeyRoot {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

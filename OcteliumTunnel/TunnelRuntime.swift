@@ -49,11 +49,17 @@ actor TunnelRuntime {
     }
 
     func wake() async {
-        guard let pathMonitor else {
+        guard let pathMonitor, let networkReporter else {
             return
         }
 
-        await networkReporter?.update(getNetworkState(pathMonitor.current))
+        let state = getNetworkState(pathMonitor.current)
+        if await networkReporter.state == state {
+            client?.verifyNetwork()
+            return
+        }
+
+        await networkReporter.update(state)
     }
 
     func handleMessage(_ msg: TunnelMessage) async -> Data? {
@@ -220,8 +226,11 @@ actor TunnelRuntime {
             return
         }
 
+        let isChanged = isStatusChanged(status, arg)
         status = arg
-        DarwinNotification.post(AppGroup.tunnelStatusNotification)
+        if isChanged {
+            DarwinNotification.post(AppGroup.tunnelStatusNotification)
+        }
 
         let state = getDomainState(arg, domain)
 

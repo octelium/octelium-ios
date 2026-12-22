@@ -163,6 +163,10 @@ message ConnectRequest {
 
     bool eSOCKS5Enable = 8;
     int32 eSOCKS5Port = 9;
+
+    // WireguardPresharedKey requests the Cluster to use WireGuard preshared
+    // keys for the Connection. It is ignored by QUICv0-based Connections.
+    bool wireguardPresharedKey = 10;
   }
 
   message KeepAlive { google.protobuf.Timestamp setAt = 1; }
@@ -186,6 +190,10 @@ message Gateway {
     // KeepAliveSeconds is the number of seconds to periodically send
     // WireGuard's keepalive packets.
     int32 keepAliveSeconds = 3;
+    // UsePresharedKey means that the Gateway uses a WireGuard preshared key
+    // for every Connection whose ConnectionState has a
+    // WireguardPresharedKeyRoot.
+    bool usePresharedKey = 4;
   }
 
   message QUICV0 {
@@ -303,6 +311,10 @@ message ConnectionState {
   ServiceOptions serviceOptions = 9;
   // CIDR is the Cluster Service CIDR.
   octelium.api.main.meta.v1.DualStackNetwork cidr = 10;
+  // WireguardPresharedKeyRoot is the secret from which the client derives the
+  // WireGuard preshared key of every Gateway that uses preshared keys. It is
+  // only set when requested by the client and enabled by the Cluster.
+  bytes wireguardPresharedKeyRoot = 11;
 }
 
 message Service {

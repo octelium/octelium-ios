@@ -5,18 +5,15 @@ public struct ConnectOptions: Equatable, Sendable {
     public var l3Mode: Userv1.ConnectRequest.Initialize.L3Mode
     public var tunnelMode: TunnelMode
     public var dnsMode: DNSMode
-    public var mtu: Int32
 
     public init(
         l3Mode: Userv1.ConnectRequest.Initialize.L3Mode = .v6,
         tunnelMode: TunnelMode = .wireguard,
-        dnsMode: DNSMode = .default,
-        mtu: Int32 = 0
+        dnsMode: DNSMode = .default
     ) {
         self.l3Mode = l3Mode
         self.tunnelMode = tunnelMode
         self.dnsMode = dnsMode
-        self.mtu = mtu
     }
 }
 
@@ -53,6 +50,7 @@ public func getInitializeRequest(_ opts: ConnectOptions) -> Userv1.ConnectReques
     initialize.l3Mode = opts.l3Mode
     initialize.connectionType = opts.tunnelMode == .quicv0 ? .quicv0 : .unset
     initialize.ignoreDns = opts.dnsMode == .disabled
+    initialize.wireguardPresharedKey = opts.tunnelMode == .wireguard
 
     var ret = Userv1.ConnectRequest()
     ret.initialize = initialize

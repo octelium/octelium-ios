@@ -39,6 +39,11 @@
 // The host must never call octelium_tunnel_free from within a callback. No
 // callback is invoked once octelium_tunnel_free returns.
 //
+// The TUN file descriptor is duplicated by liboctelium and it is set as
+// non-blocking. Since the duplicated descriptors share their flags, it also
+// applies to the descriptor of the host. The host must never read from or write
+// to the TUN interface while it is used by a tunnel.
+//
 // Strings are NUL-terminated UTF-8. A NULL string is equivalent to an empty
 // string.
 
@@ -52,9 +57,12 @@
 extern "C" {
 #endif
 
-// A host must consider a different major version as incompatible. The host
-// passes the version it is built against to octelium_tunnel_new.
-#define OCTELIUM_ABI_VERSION_MAJOR 1
+// The major version changes whenever the layout of any struct or the behavior
+// of any function changes. The minor version changes whenever a function or a
+// value is added. The host passes the version it is built against to
+// octelium_tunnel_new which rejects a different major version and a newer minor
+// version.
+#define OCTELIUM_ABI_VERSION_MAJOR 2
 #define OCTELIUM_ABI_VERSION_MINOR 0
 #define OCTELIUM_ABI_VERSION ((OCTELIUM_ABI_VERSION_MAJOR << 16) | OCTELIUM_ABI_VERSION_MINOR)
 
@@ -122,8 +130,8 @@ enum {
 	OCTELIUM_STATE_CONNECTING = 1,
 	OCTELIUM_STATE_CONNECTED = 2,
 	// RECONNECTING means that the tunnel is established but its transport is
-	// currently unavailable (e.g. there is no underlying network or the
-	// QUICv0 Gateways are being reconnected).
+	// currently unavailable (e.g. there is no underlying network or none of
+	// the Gateways is reachable). liboctelium recovers by itself.
 	OCTELIUM_STATE_RECONNECTING = 3,
 	// FAILED means that the tunnel could not be established. The host can
 	// retry via octelium_tunnel_set_config.
@@ -153,6 +161,10 @@ typedef struct {
 	const char *public_key;
 	int32_t port;
 	int32_t keepalive_seconds;
+	// UsePresharedKey means that the preshared key of the Gateway, which is
+	// derived from WireguardPresharedKeyRoot of the Connection state, is used
+	// if the root key is set.
+	uint8_t use_preshared_key;
 } octelium_gateway_wireguard_t;
 
 // octelium_gateway_quicv0_t mirrors userv1.Gateway.QUICV0.
@@ -185,6 +197,12 @@ typedef struct {
 	// required in the WIREGUARD tunnel mode.
 	const uint8_t *x25519_key;
 	size_t x25519_key_len;
+	// WireguardPresharedKeyRoot is the optional 32-byte root key that the
+	// WireGuard preshared keys of the Gateways are derived from. It is only
+	// provided by the Cluster if the host asks for it (i.e.
+	// userv1.ConnectRequest.Initialize.wireguardPresharedKey).
+	const uint8_t *wireguard_preshared_key_root;
+	size_t wireguard_preshared_key_root_len;
 	const octelium_dual_stack_network_t *addresses;
 	size_t addresses_len;
 	const octelium_gateway_t *gateways;
@@ -204,7 +222,9 @@ typedef struct {
 	// MTU overrides the MTU of the Connection state. Zero means unset.
 	int32_t mtu;
 	// KeepaliveSeconds is the persistent keepalive interval of the WireGuard
-	// peers. Zero means the keepalive of the Gateway or else 30 seconds.
+	// peers. Zero means the keepalive of the Gateway or else 30 seconds. -1
+	// disables it, in which case an idle tunnel never wakes up the device but
+	// the Gateways cannot reach the device while it is idle.
 	int32_t keepalive_seconds;
 } octelium_preferences_t;
 
@@ -219,8 +239,13 @@ typedef struct {
 // octelium_network_state_t is the state of the underlying network as
 // observed by the host (i.e. ConnectivityManager on Android and NWPathMonitor
 // on iOS). liboctelium suspends its transport while no network is available
-// and it rebinds its transport whenever the underlying network changes. The
+// and it migrates its transport whenever the underlying network changes. The
 // host can also report the network as unavailable while the device sleeps.
+//
+// Reporting the same state again makes liboctelium verify that the Gateways are
+// still reachable and retry the unreachable ones immediately. The host is
+// supposed to do that once the device wakes up (i.e. NEPacketTunnelProvider.wake
+// on iOS) and once the user is authenticated again.
 typedef struct {
 	uint8_t is_available;
 	// ID is an opaque identifier of the current underlying network (e.g. the
@@ -285,7 +310,8 @@ typedef struct {
 typedef struct {
 	// Result is OCTELIUM_OK or the error code of a failed request. The host
 	// completes an OCTELIUM_REQUEST_GET_ACCESS_TOKEN request with
-	// OCTELIUM_ERR_UNAUTHENTICATED whenever it has to authenticate again.
+	// OCTELIUM_ERR_UNAUTHENTICATED whenever it has to authenticate again. The
+	// next attempts are then made less frequently.
 	int32_t result;
 	// Message is an optional error message.
 	const char *message;
@@ -297,8 +323,8 @@ typedef struct {
 	// descriptor of the packet tunnel provider by itself.
 	int32_t tun_fd;
 	// AccessToken is the current short-lived Cluster access token of an
-	// OCTELIUM_REQUEST_GET_ACCESS_TOKEN request. The refresh token must never
-	// be passed.
+	// OCTELIUM_REQUEST_GET_ACCESS_TOKEN request. Its length is limited to 4093
+	// bytes. The refresh token must never be passed.
 	const char *access_token;
 } octelium_response_t;
 
@@ -321,6 +347,8 @@ typedef struct {
 typedef struct {
 	uint32_t state;
 	uint32_t gateways;
+	// ConnectedGateways is the number of the Gateways that currently have a
+	// session. An idle WireGuard Gateway without a keepalive has no session.
 	uint32_t connected_gateways;
 	// TX is the traffic read from the tunnel interface and sent to the
 	// Gateways while RX is the traffic received from the Gateways and written
@@ -355,6 +383,12 @@ typedef struct {
 	// DeviceName is the name of the tunnel interface in the NATIVE platform
 	// mode. It defaults to "octelium".
 	const char *device_name;
+	// RootCerts are optional PEM-encoded CA certificates that the QUICv0
+	// Gateways are verified against in addition to the public ones.
+	const char *root_certs;
+	// InsecureTLS disables the verification of the certificates of the QUICv0
+	// Gateways. It must only be used for development.
+	uint8_t insecure_tls;
 } octelium_tunnel_opts_t;
 
 // octelium_abi_version returns OCTELIUM_ABI_VERSION of liboctelium itself.
@@ -376,7 +410,8 @@ int32_t octelium_tunnel_new(uint32_t abi_version, const octelium_tunnel_opts_t *
 
 // octelium_tunnel_set_config sets the complete desired configuration of the
 // tunnel. The config is validated synchronously while it is applied
-// asynchronously. The progress is reported via OCTELIUM_EVENT_STATE.
+// asynchronously. The progress is reported via OCTELIUM_EVENT_STATE. Setting the
+// same config again only retries whatever has failed.
 int32_t octelium_tunnel_set_config(uint64_t tunnel, const octelium_config_t *config);
 
 int32_t octelium_tunnel_set_network_state(uint64_t tunnel,

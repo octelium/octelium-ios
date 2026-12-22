@@ -424,7 +424,7 @@ final class OcteliumClientTests: XCTestCase {
         let prefs = try XCTUnwrap(tunnels.last?.configs.first).preferences
         XCTAssertEqual(.quicv0, prefs.tunnelMode)
         XCTAssertEqual(.disabled, prefs.dnsMode)
-        XCTAssertEqual(1400, prefs.mtu)
+        XCTAssertEqual(0, prefs.mtu)
 
         XCTAssertEqual(.quicv0, st.connection.tunnelMode)
         XCTAssertEqual(.disabled, st.connection.dns.mode)

@@ -97,6 +97,7 @@ final class ConnectionStateTests: XCTestCase {
             XCTAssertEqual(.v6, ret.l3Mode)
             XCTAssertEqual(.unset, ret.connectionType)
             XCTAssertFalse(ret.ignoreDns)
+            XCTAssertTrue(ret.wireguardPresharedKey)
             XCTAssertTrue(!ret.hasServiceOptions && ret.publishedServices.isEmpty)
         }
 
@@ -105,6 +106,7 @@ final class ConnectionStateTests: XCTestCase {
             XCTAssertEqual(.v4, ret.l3Mode)
             XCTAssertEqual(.quicv0, ret.connectionType)
             XCTAssertTrue(ret.ignoreDns)
+            XCTAssertFalse(ret.wireguardPresharedKey)
         }
     }
 }

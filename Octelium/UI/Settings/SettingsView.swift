@@ -185,7 +185,6 @@ private struct DomainSettingsView: View {
 
     var body: some View {
         let state = getDomainState(model.status, domain)
-        let formError = validateDomainSettingsForm(form)
         let isDirty = form != baseline
 
         VStack(alignment: .leading, spacing: 0) {
@@ -208,13 +207,6 @@ private struct DomainSettingsView: View {
                 if let err = mutation.error {
                     AlertBox(tone: .red, title: "Could not save") {
                         AlertText(text: err)
-                    }
-                    .padding(.top, 16)
-                }
-
-                if let formError {
-                    AlertBox(tone: .orange, title: "Check the settings") {
-                        AlertText(text: formError)
                     }
                     .padding(.top, 16)
                 }
@@ -266,28 +258,14 @@ private struct DomainSettingsView: View {
                 .padding(.top, 8)
 
                 if isAdvanced {
-                    VStack(alignment: .leading, spacing: 0) {
-                        SettingRow(title: "Layer 3 mode") {
-                            SelectField(
-                                options: l3Modes.map { SelectOption(value: $0, label: getL3ModeLabel($0)) },
-                                value: form.l3Mode
-                            ) {
-                                update(\.l3Mode, $0 ?? .unspecified)
-                            }
-                            .frame(width: 160)
+                    SettingRow(title: "Layer 3 mode", isLast: true) {
+                        SelectField(
+                            options: l3Modes.map { SelectOption(value: $0, label: getL3ModeLabel($0)) },
+                            value: form.l3Mode
+                        ) {
+                            update(\.l3Mode, $0 ?? .unspecified)
                         }
-
-                        SettingRow(title: "MTU", description: "Leave it empty in order to let Octelium choose.", isLast: true) {
-                            OctTextField(
-                                placeholder: "Auto",
-                                text: Binding(
-                                    get: { form.mtu },
-                                    set: { update(\.mtu, String($0.filter(\.isNumber).prefix(4))) }
-                                ),
-                                keyboardType: .numberPad
-                            )
-                            .frame(width: 120)
-                        }
+                        .frame(width: 160)
                     }
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -314,8 +292,7 @@ private struct DomainSettingsView: View {
                         OctButton(
                             text: "Save changes",
                             icon: "square.and.arrow.down",
-                            isLoading: mutation.isPending,
-                            isEnabled: formError == nil
+                            isLoading: mutation.isPending
                         ) {
                             save()
                         }

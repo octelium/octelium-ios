@@ -99,12 +99,17 @@ final class LibOcteliumTests: XCTestCase {
         } else {
             ret.wireguard.port = 51820
             ret.wireguard.publicKey = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+            ret.wireguard.usePresharedKey = true
         }
 
         return ret
     }
 
-    private func getConfig(tunnelMode: TunnelMode = .wireguard, key: Data? = Data(repeating: 1, count: 32)) -> TunnelConfig {
+    private func getConfig(
+        tunnelMode: TunnelMode = .wireguard,
+        key: Data? = Data(repeating: 1, count: 32),
+        presharedKeyRoot: Data = Data()
+    ) -> TunnelConfig {
         var state = Userv1.ConnectionState()
         state.mtu = 1400
         state.l3Mode = .both
@@ -122,6 +127,7 @@ final class LibOcteliumTests: XCTestCase {
         if let key {
             state.x25519Key = key
         }
+        state.wireguardPresharedKeyRoot = presharedKeyRoot
 
         return TunnelConfig(
             domain: "example.com",
@@ -143,7 +149,7 @@ final class LibOcteliumTests: XCTestCase {
         XCTAssertEqual(abiVersionMajor, octelium_abi_version() >> 16)
         XCTAssertEqual(LibOctelium.hostABIVersion, LibOctelium.getABIVersion())
         XCTAssertFalse(LibOctelium.getVersion().isEmpty)
-        XCTAssertEqual("1.0", formatABIVersion(LibOctelium.getABIVersion()))
+        XCTAssertEqual("2.0", formatABIVersion(LibOctelium.getABIVersion()))
         XCTAssertNoThrow(try LibOctelium.checkABI())
     }
 
@@ -199,6 +205,20 @@ final class LibOcteliumTests: XCTestCase {
         XCTAssertThrowsError(try lib.setConfig(getConfig())) { err in
             XCTAssertEqual(.invalidState, (err as? TunnelError)?.code)
         }
+    }
+
+    func testWireGuardPresharedKey() async throws {
+        let handler = Handler()
+        let lib = try LibOctelium.create(handler, logLevel: .debug)
+
+        XCTAssertThrowsError(try lib.setConfig(getConfig(presharedKeyRoot: Data(repeating: 3, count: 16)))) { err in
+            XCTAssertEqual(.invalidArgument, (err as? TunnelError)?.code)
+        }
+
+        try lib.setConfig(getConfig(presharedKeyRoot: Data(repeating: 3, count: 32)))
+        _ = try await handler.awaitRequest()
+
+        lib.close()
     }
 
     func testQUICV0() async throws {

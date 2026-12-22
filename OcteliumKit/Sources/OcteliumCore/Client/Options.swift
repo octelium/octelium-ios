@@ -31,8 +31,7 @@ public func getConnectOptions(_ arg: Daemonv1.ConnectionOptions?) throws -> Conn
     return ConnectOptions(
         l3Mode: l3Mode,
         tunnelMode: o.tunnelMode == .quicv0 ? .quicv0 : .wireguard,
-        dnsMode: dnsMode,
-        mtu: o.mtu
+        dnsMode: dnsMode
     )
 }
 
@@ -66,11 +65,6 @@ public func validateConnectionOptions(_ o: Daemonv1.ConnectionOptions) throws {
     if svcOpts.serveAll || !svcOpts.serve.isEmpty || !svcOpts.publish.isEmpty ||
         svcOpts.enableEmbeddedSsh || svcOpts.enableEmbeddedSocks5 {
         throw invalidArgument("Serving and publishing Services are not supported on this platform")
-    }
-
-    let mtu = Int(o.mtu)
-    if mtu != 0 && (mtu < minMTU || mtu > maxMTU) {
-        throw invalidArgument("The MTU must be between \(minMTU) and \(maxMTU)")
     }
 }
 

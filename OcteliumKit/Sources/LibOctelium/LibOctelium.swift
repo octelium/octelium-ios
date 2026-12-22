@@ -4,7 +4,7 @@ import OcteliumCore
 import OcteliumProto
 import Synchronization
 
-public let abiVersionMajor: UInt32 = 1
+public let abiVersionMajor: UInt32 = 2
 
 public struct LibraryUnavailableError: Error, Equatable, LocalizedError {
     public let message: String
@@ -187,7 +187,9 @@ public final class LibOctelium: Tunnel, Sendable {
             protect_socket: nil,
             platform: UInt32(OCTELIUM_PLATFORM_HOST),
             log_level: UInt32(logLevel.rawValue),
-            device_name: nil
+            device_name: nil,
+            root_certs: nil,
+            insecure_tls: 0
         )
 
         var handle: UInt64 = 0
@@ -280,10 +282,14 @@ private func getNativeConfig(_ arg: TunnelConfig, _ a: Arena) -> octelium_config
 
     var cs = octelium_connection_state_t()
     cs.mtu = state.mtu
-    cs.l3_mode = UInt32(state.l3Mode.rawValue)
+    cs.l3_mode = UInt32(truncatingIfNeeded: state.l3Mode.rawValue)
     if !state.x25519Key.isEmpty {
         cs.x25519_key = a.bytes(state.x25519Key)
         cs.x25519_key_len = state.x25519Key.count
+    }
+    if !state.wireguardPresharedKeyRoot.isEmpty {
+        cs.wireguard_preshared_key_root = a.bytes(state.wireguardPresharedKeyRoot)
+        cs.wireguard_preshared_key_root_len = state.wireguardPresharedKeyRoot.count
     }
     cs.addresses = a.array(addresses)
     cs.addresses_len = addresses.count
@@ -332,7 +338,8 @@ private func getGateway(_ arg: Userv1.Gateway, _ a: Arena) -> octelium_gateway_t
             octelium_gateway_wireguard_t(
                 public_key: a.string(arg.wireguard.publicKey),
                 port: arg.wireguard.port,
-                keepalive_seconds: arg.wireguard.keepAliveSeconds
+                keepalive_seconds: arg.wireguard.keepAliveSeconds,
+                use_preshared_key: arg.wireguard.usePresharedKey ? 1 : 0
             )
         )
     }

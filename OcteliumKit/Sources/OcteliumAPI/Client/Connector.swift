@@ -308,7 +308,7 @@ final class Connector: Sendable {
         TunnelConfig(
             domain: domain,
             state: state,
-            preferences: TunnelPreferences(tunnelMode: opts.tunnelMode, dnsMode: opts.dnsMode, mtu: opts.mtu)
+            preferences: TunnelPreferences(tunnelMode: opts.tunnelMode, dnsMode: opts.dnsMode)
         )
     }
 

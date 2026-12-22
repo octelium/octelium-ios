@@ -46,7 +46,8 @@ for target in ${TARGETS}; do
   echo "Building liboctelium ${TAG:-${COMMIT}} for ${target}"
 
   IPHONEOS_DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET}" \
-    cargo build --release --lib --target "${target}" --manifest-path "${SOURCE_DIR}/Cargo.toml"
+    cargo build --locked --release --lib --target "${target}" --manifest-path "${SOURCE_DIR}/Cargo.toml" \
+    --target-dir "${SOURCE_DIR}/target"
 
   mkdir -p "${WORK_DIR}/${target}"
   cp "${SOURCE_DIR}/target/${target}/release/liboctelium.a" "${WORK_DIR}/${target}/liboctelium.a"

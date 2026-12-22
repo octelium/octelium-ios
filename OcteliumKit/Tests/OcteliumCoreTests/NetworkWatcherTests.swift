@@ -32,6 +32,19 @@ final class NetworkWatcherTests: XCTestCase {
         XCTAssertEqual(NetworkState(isAvailable: false, id: ""), next)
     }
 
+    func testVerify() async {
+        let w = NetworkWatcher()
+        w.set(NetworkState(isAvailable: true, id: "100"))
+
+        var updates = w.updates().makeAsyncIterator()
+        let initial = await updates.next()
+        XCTAssertEqual(NetworkState(isAvailable: true, id: "100"), initial)
+
+        w.verify()
+        let next = await updates.next()
+        XCTAssertEqual(NetworkState(isAvailable: true, id: "100"), next)
+    }
+
     func testWaitReconnect() async throws {
         do {
             let w = NetworkWatcher { _ in .milliseconds(50) }

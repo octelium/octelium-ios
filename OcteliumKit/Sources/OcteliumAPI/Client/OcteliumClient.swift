@@ -208,6 +208,10 @@ public final class OcteliumClient: LocalClient, @unchecked Sendable {
         network.set(state)
     }
 
+    public func verifyNetwork() {
+        network.verify()
+    }
+
     public func close() async {
         let domains = lock.withLock {
             isClosed = true
