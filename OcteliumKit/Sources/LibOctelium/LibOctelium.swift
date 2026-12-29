@@ -4,7 +4,7 @@ import OcteliumCore
 import OcteliumProto
 import Synchronization
 
-public let abiVersionMajor: UInt32 = 2
+public let abiVersionMajor: UInt32 = 3
 
 public struct LibraryUnavailableError: Error, Equatable, LocalizedError {
     public let message: String

@@ -62,7 +62,7 @@ extern "C" {
 // value is added. The host passes the version it is built against to
 // octelium_tunnel_new which rejects a different major version and a newer minor
 // version.
-#define OCTELIUM_ABI_VERSION_MAJOR 2
+#define OCTELIUM_ABI_VERSION_MAJOR 3
 #define OCTELIUM_ABI_VERSION_MINOR 0
 #define OCTELIUM_ABI_VERSION ((OCTELIUM_ABI_VERSION_MAJOR << 16) | OCTELIUM_ABI_VERSION_MINOR)
 
@@ -82,12 +82,13 @@ enum {
 
 enum {
 	// HOST means that the host configures the OS network interface (i.e.
-	// VpnService on Android and NEPacketTunnelProvider on iOS) upon receiving
-	// an OCTELIUM_REQUEST_APPLY_NETWORK_CONFIG request.
+	// VpnService on Android and NEPacketTunnelProvider on iOS and macOS) upon
+	// receiving an OCTELIUM_REQUEST_APPLY_NETWORK_CONFIG request.
 	OCTELIUM_PLATFORM_HOST = 0,
 	// NATIVE means that liboctelium creates and configures the OS network
-	// interface by itself including its addresses, routes and DNS. It is
-	// currently only supported on Linux.
+	// interface by itself including its addresses, routes and DNS. The process
+	// must be privileged (i.e. CAP_NET_ADMIN on Linux and root on macOS). It is
+	// currently only supported on Linux and macOS.
 	OCTELIUM_PLATFORM_NATIVE = 1,
 };
 
@@ -141,6 +142,10 @@ enum {
 enum {
 	OCTELIUM_EVENT_STATE = 1,
 	OCTELIUM_EVENT_LOG = 2,
+	// NETWORK means that the OS network interface has been configured. It is
+	// only sent in the NATIVE platform mode since the host already knows it in
+	// the HOST platform mode.
+	OCTELIUM_EVENT_NETWORK = 3,
 };
 
 enum {
@@ -238,14 +243,14 @@ typedef struct {
 
 // octelium_network_state_t is the state of the underlying network as
 // observed by the host (i.e. ConnectivityManager on Android and NWPathMonitor
-// on iOS). liboctelium suspends its transport while no network is available
+// on iOS and macOS). liboctelium suspends its transport while no network is available
 // and it migrates its transport whenever the underlying network changes. The
 // host can also report the network as unavailable while the device sleeps.
 //
 // Reporting the same state again makes liboctelium verify that the Gateways are
 // still reachable and retry the unreachable ones immediately. The host is
 // supposed to do that once the device wakes up (i.e. NEPacketTunnelProvider.wake
-// on iOS) and once the user is authenticated again.
+// on iOS and macOS) and once the user is authenticated again.
 typedef struct {
 	uint8_t is_available;
 	// ID is an opaque identifier of the current underlying network (e.g. the
@@ -267,7 +272,8 @@ typedef struct {
 	size_t search_domains_len;
 	// MatchDomains is the list of the domains whose queries are resolved by
 	// the servers while the queries of the other domains are resolved by the
-	// normal resolver of the host (i.e. NEDNSSettings.matchDomains on iOS).
+	// normal resolver of the host (i.e. NEDNSSettings.matchDomains on iOS
+	// and macOS).
 	// The hosts that cannot resolve per domain (i.e. Android) are supposed to
 	// use the servers for all the queries since the Cluster DNS forwards the
 	// queries that do not belong to the Cluster.
@@ -279,7 +285,8 @@ typedef struct {
 
 // octelium_network_config_t is the complete desired configuration of the OS
 // network interface. The host applies it as a whole (i.e. via
-// VpnService.Builder on Android and NEPacketTunnelNetworkSettings on iOS).
+// VpnService.Builder on Android and NEPacketTunnelNetworkSettings on iOS and
+// macOS).
 typedef struct {
 	// Generation monotonically increases with every request of the tunnel.
 	uint64_t generation;
@@ -319,14 +326,27 @@ typedef struct {
 	// OCTELIUM_REQUEST_APPLY_NETWORK_CONFIG request. The host retains its
 	// ownership and liboctelium duplicates it before
 	// octelium_tunnel_complete_request returns. It is required on Android. On
-	// iOS, it can be -1 in which case liboctelium finds the utun file
-	// descriptor of the packet tunnel provider by itself.
+	// iOS and macOS, it can be -1 in which case liboctelium finds the utun file
+	// descriptor of the packet tunnel provider by itself. A descriptor that is
+	// not a utun interface is supposed to be a datagram socket that carries the
+	// IP packets without any prefix.
 	int32_t tun_fd;
 	// AccessToken is the current short-lived Cluster access token of an
 	// OCTELIUM_REQUEST_GET_ACCESS_TOKEN request. Its length is limited to 4093
 	// bytes. The refresh token must never be passed.
 	const char *access_token;
 } octelium_response_t;
+
+// octelium_network_info_t is the state of the OS network interface in the
+// NATIVE platform mode.
+typedef struct {
+	// DeviceName is the actual name of the interface (e.g. utun4 on macOS).
+	const char *device_name;
+	uint32_t mtu;
+	// IsDNSConfigured is unset if the DNS is disabled or if it could not be
+	// configured.
+	uint8_t is_dns_configured;
+} octelium_network_info_t;
 
 typedef struct {
 	uint32_t type;
@@ -342,6 +362,8 @@ typedef struct {
 	// Message is the message of an OCTELIUM_EVENT_LOG or the error message of
 	// an OCTELIUM_EVENT_STATE. It can be NULL.
 	const char *message;
+	// NetworkInfo is only set for an OCTELIUM_EVENT_NETWORK.
+	const octelium_network_info_t *network_info;
 } octelium_event_t;
 
 typedef struct {
@@ -381,7 +403,9 @@ typedef struct {
 	uint32_t platform;
 	uint32_t log_level;
 	// DeviceName is the name of the tunnel interface in the NATIVE platform
-	// mode. It defaults to "octelium".
+	// mode. It defaults to "octelium" on Linux. On macOS, it must be either
+	// "utunN" or "utun", which is the default, in which case the OS chooses its
+	// number. The actual name is reported via OCTELIUM_EVENT_NETWORK.
 	const char *device_name;
 	// RootCerts are optional PEM-encoded CA certificates that the QUICv0
 	// Gateways are verified against in addition to the public ones.
