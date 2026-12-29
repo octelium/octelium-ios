@@ -13,10 +13,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         Log.tunnel.info("Starting the tunnel of \(domain, privacy: .public)")
 
+        let previous = self.runtime
         let runtime = TunnelRuntime(provider: self, domain: domain)
         self.runtime = runtime
 
         Task {
+            await previous?.stop()
             await runtime.start(completionHandler)
         }
     }

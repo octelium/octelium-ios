@@ -48,6 +48,10 @@ func getNetworkSettings(_ spec: TunnelSpec) -> NEPacketTunnelNetworkSettings {
     return ret
 }
 
+func getPacketProtocol(_ arg: Data) -> NSNumber {
+    NSNumber(value: (arg.first ?? 0) >> 4 == 6 ? AF_INET6 : AF_INET)
+}
+
 final class TunnelSettingsHost: TunnelHost, @unchecked Sendable {
     private weak var provider: NEPacketTunnelProvider?
 
@@ -55,7 +59,7 @@ final class TunnelSettingsHost: TunnelHost, @unchecked Sendable {
         self.provider = provider
     }
 
-    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws -> Int32? {
+    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws {
         guard let provider else {
             throw StatusError(.unavailable, "The packet tunnel provider is not available")
         }
@@ -76,7 +80,27 @@ final class TunnelSettingsHost: TunnelHost, @unchecked Sendable {
                 }
             }
         }
+    }
 
-        return nil
+    func readPackets(_ handler: @escaping @Sendable ([Data]) -> Void) {
+        guard let provider else {
+            return
+        }
+
+        autoreleasepool {
+            provider.packetFlow.readPackets { packets, _ in
+                handler(packets)
+            }
+        }
+    }
+
+    func writePackets(_ packets: [Data]) {
+        guard let provider else {
+            return
+        }
+
+        autoreleasepool {
+            _ = provider.packetFlow.writePackets(packets, withProtocols: packets.map { getPacketProtocol($0) })
+        }
     }
 }

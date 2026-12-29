@@ -33,11 +33,14 @@
 // All the input pointers are only read during the call and they remain owned
 // by the host. All the pointers passed to the callbacks are only valid during
 // the callback. The functions can be called from arbitrary threads. The
-// callbacks are invoked sequentially from a single liboctelium thread, except
-// for protect_socket which is invoked from the thread that creates the socket.
-// A request can be completed from within its callback or later from any thread.
-// The host must never call octelium_tunnel_free from within a callback. No
-// callback is invoked once octelium_tunnel_free returns.
+// on_event and on_request callbacks are invoked sequentially from a single
+// liboctelium thread. The protect_socket, read_packets and write_packets
+// callbacks are invoked from the internal threads that need them. All the
+// callbacks are supposed to return promptly. A request can be completed from
+// within its callback or later from any thread. The host must never call
+// octelium_tunnel_free from within a callback. No callback is invoked once
+// octelium_tunnel_free returns. The library must not be unloaded once a tunnel
+// has been created.
 //
 // The TUN file descriptor is duplicated by liboctelium and it is set as
 // non-blocking. Since the duplicated descriptors share their flags, it also
@@ -62,7 +65,7 @@ extern "C" {
 // value is added. The host passes the version it is built against to
 // octelium_tunnel_new which rejects a different major version and a newer minor
 // version.
-#define OCTELIUM_ABI_VERSION_MAJOR 3
+#define OCTELIUM_ABI_VERSION_MAJOR 4
 #define OCTELIUM_ABI_VERSION_MINOR 0
 #define OCTELIUM_ABI_VERSION ((OCTELIUM_ABI_VERSION_MAJOR << 16) | OCTELIUM_ABI_VERSION_MINOR)
 
@@ -119,7 +122,8 @@ enum {
 	OCTELIUM_DNS_MODE_DEFAULT = 0,
 	// DISABLED never configures the DNS.
 	OCTELIUM_DNS_MODE_DISABLED = 1,
-	// FULL resolves all the queries via the Cluster DNS servers.
+	// FULL resolves all the queries via the Cluster DNS servers. A config
+	// without any DNS server that is usable within its L3 mode is rejected.
 	OCTELIUM_DNS_MODE_FULL = 2,
 };
 
@@ -129,6 +133,11 @@ enum {
 	// CONNECTING means that the tunnel is being established for the first
 	// time.
 	OCTELIUM_STATE_CONNECTING = 1,
+	// CONNECTED means that the network interface is configured and that at least
+	// one of the Gateways has been reached. A WireGuard Gateway without a
+	// keepalive is only contacted once there is traffic, hence it is considered
+	// reachable until it fails to respond. A tunnel without any usable Gateway
+	// is never connected.
 	OCTELIUM_STATE_CONNECTED = 2,
 	// RECONNECTING means that the tunnel is established but its transport is
 	// currently unavailable (e.g. there is no underlying network or none of
@@ -184,6 +193,7 @@ typedef struct {
 	const char *hostname;
 	const char *const *addresses;
 	size_t addresses_len;
+	// The first Gateway keeps a CIDR that is set by more than one Gateway.
 	const char *const *cidrs;
 	size_t cidrs_len;
 	// WireGuard is NULL if the Gateway has no WireGuard information.
@@ -243,9 +253,11 @@ typedef struct {
 
 // octelium_network_state_t is the state of the underlying network as
 // observed by the host (i.e. ConnectivityManager on Android and NWPathMonitor
-// on iOS and macOS). liboctelium suspends its transport while no network is available
-// and it migrates its transport whenever the underlying network changes. The
-// host can also report the network as unavailable while the device sleeps.
+// on iOS and macOS). liboctelium suspends its transport while no network is
+// available and it migrates its transport whenever the underlying network
+// changes. The established QUICv0 connections are kept in the meantime until
+// they time out. The host can also report the network as unavailable while the
+// device sleeps.
 //
 // Reporting the same state again makes liboctelium verify that the Gateways are
 // still reachable and retry the unreachable ones immediately. The host is
@@ -325,11 +337,11 @@ typedef struct {
 	// TunFD is the file descriptor of the established tunnel interface of an
 	// OCTELIUM_REQUEST_APPLY_NETWORK_CONFIG request. The host retains its
 	// ownership and liboctelium duplicates it before
-	// octelium_tunnel_complete_request returns. It is required on Android. On
-	// iOS and macOS, it can be -1 in which case liboctelium finds the utun file
-	// descriptor of the packet tunnel provider by itself. A descriptor that is
-	// not a utun interface is supposed to be a datagram socket that carries the
-	// IP packets without any prefix.
+	// octelium_tunnel_complete_request returns. It is ignored if the packets are
+	// exchanged via read_packets and write_packets and it is required
+	// otherwise. A descriptor that is not a utun interface is supposed to be a
+	// TUN device or a datagram socket that carries the IP packets without any
+	// prefix.
 	int32_t tun_fd;
 	// AccessToken is the current short-lived Cluster access token of an
 	// OCTELIUM_REQUEST_GET_ACCESS_TOKEN request. Its length is limited to 4093
@@ -359,6 +371,11 @@ typedef struct {
 	uint32_t log_level;
 	// CreatedAt is the Unix time of the event in milliseconds.
 	int64_t created_at;
+	// Revision is the revision of the last config that has been completely
+	// applied as of an OCTELIUM_EVENT_STATE. Zero means that no config has been
+	// applied yet. A config that is replaced by another one before it is applied
+	// is skipped.
+	uint64_t revision;
 	// Message is the message of an OCTELIUM_EVENT_LOG or the error message of
 	// an OCTELIUM_EVENT_STATE. It can be NULL.
 	const char *message;
@@ -372,15 +389,30 @@ typedef struct {
 	// ConnectedGateways is the number of the Gateways that currently have a
 	// session. An idle WireGuard Gateway without a keepalive has no session.
 	uint32_t connected_gateways;
-	// TX is the traffic read from the tunnel interface and sent to the
-	// Gateways while RX is the traffic received from the Gateways and written
-	// to the tunnel interface.
+	// Revision is identical to that of the last OCTELIUM_EVENT_STATE.
+	uint64_t revision;
+	// TX is all the traffic read from the tunnel interface including the packets
+	// that are dropped afterwards.
 	uint64_t tx_packets;
 	uint64_t tx_bytes;
+	// RX is the traffic of the Gateways that is written to the tunnel interface.
 	uint64_t rx_packets;
 	uint64_t rx_bytes;
-	uint64_t dropped_packets;
+	// TXDroppedPackets is the number of the packets read from the tunnel
+	// interface that could not be sent (e.g. an invalid packet, a destination
+	// that does not belong to any Gateway or an unreachable Gateway).
+	uint64_t tx_dropped_packets;
+	// RXDroppedPackets is the number of the packets of the Gateways that could
+	// not be written to the tunnel interface (e.g. a source that does not belong
+	// to the Gateway or an interface that does not accept more packets).
+	uint64_t rx_dropped_packets;
 } octelium_stats_t;
+
+// octelium_packet_t is a single IP packet without any prefix.
+typedef struct {
+	const uint8_t *data;
+	size_t len;
+} octelium_packet_t;
 
 typedef void (*octelium_event_fn)(void *ctx, const octelium_event_t *event);
 
@@ -392,6 +424,19 @@ typedef void (*octelium_request_fn)(void *ctx, uint64_t request_id,
 // success.
 typedef int32_t (*octelium_protect_socket_fn)(void *ctx, int32_t fd);
 
+// octelium_read_packets_fn asks the host to read the next packets of the tunnel
+// interface (i.e. NEPacketTunnelFlow.readPackets on iOS and macOS). The host
+// passes them via octelium_tunnel_send_packets once they are available. It is
+// invoked again only after that, hence no more packets are read than what the
+// tunnel can handle.
+typedef void (*octelium_read_packets_fn)(void *ctx);
+
+// octelium_write_packets_fn writes the packets to the tunnel interface (i.e.
+// NEPacketTunnelFlow.writePackets on iOS and macOS). It is never invoked
+// concurrently.
+typedef void (*octelium_write_packets_fn)(void *ctx, const octelium_packet_t *packets,
+	size_t packets_len);
+
 typedef struct {
 	void *ctx;
 	// OnEvent is required.
@@ -400,6 +445,11 @@ typedef struct {
 	octelium_request_fn on_request;
 	// ProtectSocket is optional.
 	octelium_protect_socket_fn protect_socket;
+	// ReadPackets and WritePackets are set by the hosts whose tunnel interface
+	// has no file descriptor (i.e. iOS and macOS). They are only supported in the
+	// HOST platform mode and they must be set together.
+	octelium_read_packets_fn read_packets;
+	octelium_write_packets_fn write_packets;
 	uint32_t platform;
 	uint32_t log_level;
 	// DeviceName is the name of the tunnel interface in the NATIVE platform
@@ -408,7 +458,8 @@ typedef struct {
 	// number. The actual name is reported via OCTELIUM_EVENT_NETWORK.
 	const char *device_name;
 	// RootCerts are optional PEM-encoded CA certificates that the QUICv0
-	// Gateways are verified against in addition to the public ones.
+	// Gateways are verified against in addition to those of the OS or to the
+	// public ones on Android.
 	const char *root_certs;
 	// InsecureTLS disables the verification of the certificates of the QUICv0
 	// Gateways. It must only be used for development.
@@ -435,14 +486,24 @@ int32_t octelium_tunnel_new(uint32_t abi_version, const octelium_tunnel_opts_t *
 // octelium_tunnel_set_config sets the complete desired configuration of the
 // tunnel. The config is validated synchronously while it is applied
 // asynchronously. The progress is reported via OCTELIUM_EVENT_STATE. Setting the
-// same config again only retries whatever has failed.
-int32_t octelium_tunnel_set_config(uint64_t tunnel, const octelium_config_t *config);
+// same config again only retries whatever has failed. The optional revision is
+// set to that of the config, which is greater than those of the previous ones.
+// The config is in use once an OCTELIUM_EVENT_STATE reports the same or a
+// greater revision.
+int32_t octelium_tunnel_set_config(uint64_t tunnel, const octelium_config_t *config,
+	uint64_t *revision);
 
 int32_t octelium_tunnel_set_network_state(uint64_t tunnel,
 	const octelium_network_state_t *state);
 
 int32_t octelium_tunnel_complete_request(uint64_t tunnel, uint64_t request_id,
 	const octelium_response_t *response);
+
+// octelium_tunnel_send_packets passes the packets that are read from the tunnel
+// interface after read_packets is invoked. The packets are copied. An empty list
+// means that nothing could be read, in which case read_packets is invoked again.
+int32_t octelium_tunnel_send_packets(uint64_t tunnel, const octelium_packet_t *packets,
+	size_t packets_len);
 
 int32_t octelium_tunnel_get_stats(uint64_t tunnel, octelium_stats_t *stats);
 

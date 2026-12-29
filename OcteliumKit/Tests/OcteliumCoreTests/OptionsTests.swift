@@ -38,6 +38,7 @@ final class OptionsTests: XCTestCase {
         do {
             let ret = try getConnectOptions(nil)
             XCTAssertEqual(.v6, ret.l3Mode)
+            XCTAssertTrue(ret.hasL3ModeFallback)
             XCTAssertEqual(.wireguard, ret.tunnelMode)
             XCTAssertEqual(.default, ret.dnsMode)
         }
@@ -51,6 +52,7 @@ final class OptionsTests: XCTestCase {
 
             let ret = try getConnectOptions(o)
             XCTAssertEqual(.both, ret.l3Mode)
+            XCTAssertFalse(ret.hasL3ModeFallback)
             XCTAssertEqual(.quicv0, ret.tunnelMode)
             XCTAssertEqual(.full, ret.dnsMode)
         }

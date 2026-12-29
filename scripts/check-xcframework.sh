@@ -11,6 +11,7 @@ SYMBOLS=(
   octelium_tunnel_set_config
   octelium_tunnel_set_network_state
   octelium_tunnel_complete_request
+  octelium_tunnel_send_packets
   octelium_tunnel_get_stats
   octelium_tunnel_free
 )

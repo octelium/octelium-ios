@@ -33,10 +33,10 @@ Octelium client (tunnel)    OcteliumTunnel.appex (NEPacketTunnelProvider)
         │ Tunnel (complete desired Connection state)
         ▼
 liboctelium                 liboctelium.a (Rust, static XCFramework)
-                            TUN packet I/O, WireGuard, QUICv0, Gateway reconnects
-        │ OCTELIUM_REQUEST_APPLY_NETWORK_CONFIG
+                            WireGuard, QUICv0, Gateway reconnects
+        │ OCTELIUM_REQUEST_APPLY_NETWORK_CONFIG, read_packets, write_packets
         ▼
-NEPacketTunnelProvider      NEPacketTunnelNetworkSettings, split routes, split DNS,
+NEPacketTunnelProvider      NEPacketTunnelFlow, NEPacketTunnelNetworkSettings, split routes, split DNS,
                             NWPathMonitor, Connect On Demand
 ```
 
@@ -86,8 +86,14 @@ The rule that the whole application follows is:
 * Every network configuration requested by liboctelium is validated before being applied as a whole
   via `setTunnelNetworkSettings`. Default routes are refused, routes are canonicalized, only the IP
   families that Octelium assigns are configured, `enforceRoutes` is enabled and the Cluster DNS
-  servers are routed through the tunnel. The provider omits the TUN file descriptor and liboctelium
-  finds the `utun` file descriptor of the provider by itself.
+  servers are routed through the tunnel.
+* The packets are exchanged with iOS via the public `NEPacketTunnelFlow` API. liboctelium asks for
+  the next packets via `read_packets` only after it has handled the previous ones and it passes the
+  received packets via `write_packets`. No file descriptor of the `utun` interface is used.
+* Every configuration that is passed to liboctelium has a revision. The addresses and the DNS servers
+  of the Connection status belong to the last revision that liboctelium has completely applied.
+* The Layer 3 mode of a Cluster is automatic by default, i.e. IPv6 with a single fallback to IPv4 if
+  the Cluster refuses it.
 * iOS resolves the DNS queries per domain. The split DNS of a Connection uses
   `NEDNSSettings.matchDomains` so that only the Cluster domains are resolved by the Cluster DNS
   while the full DNS mode resolves every domain by the Cluster DNS.
@@ -98,6 +104,11 @@ The rule that the whole application follows is:
   target of the single Octelium VPN configuration. Disconnecting manually turns On Demand off until
   the next Connection. Signing out of, removing or turning auto connect off for the On Demand target
   moves On Demand to the next authenticated Cluster with auto connect enabled.
+* The VPN configuration of the application is marked via the `owner` key of its provider
+  configuration. Any other configuration of the provider (e.g. one that is installed by an MDM
+  server) is used as it is for the Cluster of its `domain` key and it is never changed or removed.
+* The application explains how the data is used before the first sign in. Everything is sent to the
+  Cluster, which is hosted by its user or organization. There is no telemetry.
 * Signing out, removing a domain and resetting the local state stop the VPN first and fail if it
   does not stop. Resetting also removes the VPN configuration.
 

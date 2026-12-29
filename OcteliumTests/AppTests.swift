@@ -15,6 +15,26 @@ final class VPNControllerTests: XCTestCase {
         XCTAssertEqual(.disconnecting, getVPNState(.disconnecting))
         XCTAssertEqual(.disconnected, getVPNState(nil))
     }
+
+    func testTunnelProtocol() {
+        let proto = NETunnelProviderProtocol()
+        XCTAssertNil(getTunnelDomain(nil))
+        XCTAssertNil(getTunnelDomain(proto))
+        XCTAssertFalse(isTunnelOwned(nil))
+        XCTAssertFalse(isTunnelOwned(proto))
+
+        proto.providerConfiguration = [tunnelDomainKey: "example.com", "custom": "value"]
+        XCTAssertEqual("example.com", getTunnelDomain(proto))
+        XCTAssertFalse(isTunnelOwned(proto))
+
+        setTunnelProtocol(proto, bundleIdentifier: "com.example.octelium.tunnel", domain: "example.org")
+        XCTAssertEqual("example.org", getTunnelDomain(proto))
+        XCTAssertTrue(isTunnelOwned(proto))
+        XCTAssertEqual("value", proto.providerConfiguration?["custom"] as? String)
+        XCTAssertEqual("com.example.octelium.tunnel", proto.providerBundleIdentifier)
+        XCTAssertEqual("example.org", proto.serverAddress)
+        XCTAssertTrue(proto.enforceRoutes)
+    }
 }
 
 final class PrefsStoreTests: XCTestCase {
@@ -32,7 +52,11 @@ final class PrefsStoreTests: XCTestCase {
         s.setTheme(.dark)
         s.setPrimaryDomain("Example.com")
         s.setMultiCluster(true)
-        XCTAssertEqual(Prefs(theme: .dark, primaryDomain: "example.com", multiCluster: true), s.get())
+        s.setDataDisclosure(1)
+        XCTAssertEqual(
+            Prefs(theme: .dark, primaryDomain: "example.com", multiCluster: true, dataDisclosure: 1),
+            s.get()
+        )
 
         s.setPrimaryDomain(nil)
         XCTAssertNil(s.get().primaryDomain)

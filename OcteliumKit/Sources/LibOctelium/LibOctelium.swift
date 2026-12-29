@@ -4,7 +4,7 @@ import OcteliumCore
 import OcteliumProto
 import Synchronization
 
-public let abiVersionMajor: UInt32 = 3
+public let abiVersionMajor: UInt32 = 4
 
 public struct LibraryUnavailableError: Error, Equatable, LocalizedError {
     public let message: String
@@ -96,7 +96,8 @@ private func handleEvent(_ ctx: UnsafeMutableRawPointer?, _ event: UnsafePointer
             TunnelStatus(
                 state: TunnelState(rawValue: Int(ev.state)) ?? .failed,
                 error: ev.error == 0 ? nil : TunnelError.Code(ev.error),
-                message: getString(ev.message)
+                message: getString(ev.message),
+                revision: ev.revision
             )
         )
     case Int(OCTELIUM_EVENT_LOG):
@@ -144,6 +145,34 @@ private func handleRequest(
     context.handler.onRequest(requestID, ret)
 }
 
+private func handleReadPackets(_ ctx: UnsafeMutableRawPointer?) {
+    getContext(ctx)?.handler.readPackets()
+}
+
+private func handleWritePackets(
+    _ ctx: UnsafeMutableRawPointer?,
+    _ packets: UnsafePointer<octelium_packet_t>?,
+    _ count: Int
+) {
+    guard let context = getContext(ctx), let packets else {
+        return
+    }
+
+    let ret = UnsafeBufferPointer(start: packets, count: count).compactMap { itm in
+        itm.data.map { Data(bytes: $0, count: itm.len) }
+    }
+
+    context.handler.writePackets(ret)
+}
+
+private func getPacketData(_ arg: Data) -> NSData {
+    #if canImport(Darwin)
+    return arg as NSData
+    #else
+    return NSData(data: arg)
+    #endif
+}
+
 public final class LibOctelium: Tunnel, Sendable {
     private let handle: UInt64
     private let context: Mutex<Unmanaged<CallbackContext>?>
@@ -185,6 +214,8 @@ public final class LibOctelium: Tunnel, Sendable {
             on_event: handleEvent,
             on_request: handleRequest,
             protect_socket: nil,
+            read_packets: handleReadPackets,
+            write_packets: handleWritePackets,
             platform: UInt32(OCTELIUM_PLATFORM_HOST),
             log_level: UInt32(logLevel.rawValue),
             device_name: nil,
@@ -206,20 +237,24 @@ public final class LibOctelium: Tunnel, Sendable {
         return LibOctelium(handle: handle, context: context)
     }
 
-    public func setConfig(_ config: TunnelConfig) throws {
+    public func setConfig(_ config: TunnelConfig) throws -> UInt64 {
         if isClosed.load(ordering: .acquiring) {
             throw TunnelError(.invalidState, "The tunnel is closed")
         }
 
+        var revision: UInt64 = 0
+
         let (code, message) = withArena { a in
             var cfg = getNativeConfig(config, a)
-            let ret = octelium_tunnel_set_config(handle, &cfg)
+            let ret = octelium_tunnel_set_config(handle, &cfg, &revision)
             return (ret, ret == 0 ? "" : getString(octelium_last_error()))
         }
 
         if code != 0 {
             throw TunnelError(TunnelError.Code(code), message)
         }
+
+        return revision
     }
 
     public func setNetworkState(_ state: NetworkState) {
@@ -241,6 +276,22 @@ public final class LibOctelium: Tunnel, Sendable {
         return completeRequest(handle, requestID, response)
     }
 
+    public func sendPackets(_ packets: [Data]) -> Int32 {
+        if isClosed.load(ordering: .acquiring) {
+            return TunnelError.Code.notFound.rawValue
+        }
+
+        let items = packets.map { getPacketData($0) }
+
+        return withExtendedLifetime(items) {
+            let ret = items.map { itm in
+                octelium_packet_t(data: itm.bytes.assumingMemoryBound(to: UInt8.self), len: itm.length)
+            }
+
+            return octelium_tunnel_send_packets(handle, ret, ret.count)
+        }
+    }
+
     public func close() {
         guard isClosed.compareExchange(expected: false, desired: true, ordering: .acquiringAndReleasing).exchanged else {
             return
@@ -260,8 +311,8 @@ private func completeRequest(_ handle: UInt64, _ requestID: UInt64, _ response: 
         var resp = octelium_response_t(result: 0, message: nil, tun_fd: -1, access_token: nil)
 
         switch response {
-        case .applyNetworkConfig(let tunFD):
-            resp.tun_fd = tunFD ?? -1
+        case .applyNetworkConfig:
+            break
         case .getAccessToken(let accessToken):
             resp.access_token = a.string(accessToken)
         case .error(let code, let message):

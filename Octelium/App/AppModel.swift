@@ -427,6 +427,11 @@ final class AppModel {
         prefs.multiCluster = arg
     }
 
+    func acceptDataDisclosure() {
+        prefsStore.setDataDisclosure(dataDisclosureVersion)
+        prefs.dataDisclosure = dataDisclosureVersion
+    }
+
     private func setPrimaryDomain(_ arg: String?) {
         prefsStore.setPrimaryDomain(arg)
         prefs.primaryDomain = arg

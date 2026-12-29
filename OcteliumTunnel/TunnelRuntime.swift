@@ -23,6 +23,7 @@ actor TunnelRuntime {
     private var startTimeoutTask: Task<Void, Never>?
     private var isStarted = false
     private var isShutdown = false
+    private var shutdownTask: Task<Void, Never>?
 
     init(provider: NEPacketTunnelProvider, domain: String) {
         self.provider = provider
@@ -292,11 +293,21 @@ actor TunnelRuntime {
     }
 
     private func shutdown() async {
-        if isShutdown {
+        if let shutdownTask {
+            await shutdownTask.value
             return
         }
 
         isShutdown = true
+
+        let task = Task {
+            await self.doShutdown()
+        }
+        shutdownTask = task
+        await task.value
+    }
+
+    private func doShutdown() async {
         startTimeoutTask?.cancel()
         pathMonitor?.cancel()
         pathMonitor = nil

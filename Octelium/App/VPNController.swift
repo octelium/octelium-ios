@@ -3,6 +3,8 @@ import NetworkExtension
 import OcteliumCore
 
 let vpnMessageTimeout: TimeInterval = 5
+let tunnelOwnerKey = "owner"
+let tunnelOwner = "app"
 
 func getVPNState(_ arg: NEVPNStatus?) -> VPNState {
     switch arg {
@@ -19,6 +21,31 @@ func getVPNState(_ arg: NEVPNStatus?) -> VPNState {
     default:
         return .disconnected
     }
+}
+
+func getTunnelProtocol(_ arg: NETunnelProviderManager) -> NETunnelProviderProtocol? {
+    arg.protocolConfiguration as? NETunnelProviderProtocol
+}
+
+func getTunnelDomain(_ arg: NETunnelProviderProtocol?) -> String? {
+    arg?.providerConfiguration?[tunnelDomainKey] as? String
+}
+
+func isTunnelOwned(_ arg: NETunnelProviderProtocol?) -> Bool {
+    arg?.providerConfiguration?[tunnelOwnerKey] as? String == tunnelOwner
+}
+
+func setTunnelProtocol(_ arg: NETunnelProviderProtocol, bundleIdentifier: String, domain: String) {
+    var cfg = arg.providerConfiguration ?? [:]
+    cfg[tunnelDomainKey] = domain
+    cfg[tunnelOwnerKey] = tunnelOwner
+
+    arg.providerBundleIdentifier = bundleIdentifier
+    arg.serverAddress = domain
+    arg.providerConfiguration = cfg
+    arg.includeAllNetworks = false
+    arg.enforceRoutes = true
+    arg.disconnectOnSleep = false
 }
 
 private final class ResponseOnce: @unchecked Sendable {
@@ -41,44 +68,62 @@ private final class ResponseOnce: @unchecked Sendable {
 
 @MainActor
 final class VPNController {
-    private(set) var manager: NETunnelProviderManager?
+    private var managers: [NETunnelProviderManager] = []
     private var observer: NSObjectProtocol?
+    private var revision = 0
+    private var savingCount = 0
+    private var needsLoad = false
 
     var onChange: (() -> Void)?
 
     let providerBundleIdentifier: String = getInfoString("OcteliumTunnelBundleID")
         ?? "\(Bundle.main.bundleIdentifier ?? "com.octelium.client").tunnel"
 
+    var manager: NETunnelProviderManager? {
+        managers.first
+    }
+
     var state: VPNState {
         getVPNState(manager?.connection.status)
     }
 
     var domain: String? {
-        let cfg = (manager?.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
-        return cfg?[tunnelDomainKey] as? String
+        manager.flatMap { getTunnelDomain(getTunnelProtocol($0)) }
     }
 
     var isOnDemandEnabled: Bool {
         manager?.isOnDemandEnabled ?? false
     }
 
+    init() {
+        observer = NotificationCenter.default.addObserver(
+            forName: .NEVPNStatusDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refresh()
+            }
+        }
+    }
+
     func load() async {
+        if savingCount > 0 {
+            needsLoad = true
+            return
+        }
+
+        revision += 1
+        let current = revision
+
         do {
-            let managers = try await NETunnelProviderManager.loadAllFromPreferences().filter {
-                ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == providerBundleIdentifier
+            let ret = try await NETunnelProviderManager.loadAllFromPreferences().filter {
+                getTunnelProtocol($0)?.providerBundleIdentifier == providerBundleIdentifier
             }
 
-            let ret = managers.first { isVPNActive(getVPNState($0.connection.status)) } ?? managers.first
-
-            for itm in managers where itm !== ret {
-                do {
-                    try await itm.removeFromPreferences()
-                } catch {
-                    Log.app.warning("Could not remove a duplicate VPN configuration: \(error.localizedDescription, privacy: .public)")
-                }
+            if current == revision {
+                setManagers(ret)
             }
-
-            setManager(ret)
         } catch {
             Log.app.error("Could not load the VPN configuration: \(error.localizedDescription, privacy: .public)")
         }
@@ -104,7 +149,7 @@ final class VPNController {
         }
 
         var saveErr: Error?
-        if manager.isOnDemandEnabled {
+        if isOwned(manager) && manager.isOnDemandEnabled {
             manager.isOnDemandEnabled = false
 
             do {
@@ -117,29 +162,28 @@ final class VPNController {
         manager.connection.stopVPNTunnel()
 
         if let saveErr {
-            try? await manager.loadFromPreferences()
-            onChange?()
             throw saveErr
         }
     }
 
     func remove() async throws {
-        guard let manager else {
-            return
+        for itm in managers where isOwned(itm) {
+            do {
+                try await itm.removeFromPreferences()
+            } catch {
+                throw StatusError(.internal, "Could not remove the VPN configuration: \(error.localizedDescription)")
+            }
+
+            managers.removeAll { $0 === itm }
         }
 
-        do {
-            try await manager.removeFromPreferences()
-        } catch {
-            throw StatusError(.internal, "Could not remove the VPN configuration: \(error.localizedDescription)")
-        }
-
-        setManager(nil)
+        revision += 1
+        onChange?()
     }
 
     func setOnDemand(_ domain: String?) async throws {
         guard let domain else {
-            guard let manager, manager.isOnDemandEnabled else {
+            guard let manager, isOwned(manager), manager.isOnDemandEnabled else {
                 return
             }
 
@@ -188,15 +232,24 @@ final class VPNController {
     }
 
     private func configure(_ domain: String, onDemand: Bool) async throws -> NETunnelProviderManager {
-        let ret = manager ?? NETunnelProviderManager()
+        let managed = managers.first {
+            !isOwned($0) && getTunnelDomain(getTunnelProtocol($0)) == domain
+        }
 
-        let proto = (ret.protocolConfiguration as? NETunnelProviderProtocol) ?? NETunnelProviderProtocol()
-        proto.providerBundleIdentifier = providerBundleIdentifier
-        proto.serverAddress = domain
-        proto.providerConfiguration = [tunnelDomainKey: domain]
-        proto.includeAllNetworks = false
-        proto.enforceRoutes = true
-        proto.disconnectOnSleep = false
+        if let managed {
+            if !managed.isEnabled {
+                managed.isEnabled = true
+                try await save(managed)
+            }
+
+            setManager(managed)
+            return managed
+        }
+
+        let ret = managers.first { isOwned($0) } ?? NETunnelProviderManager()
+
+        let proto = getTunnelProtocol(ret) ?? NETunnelProviderProtocol()
+        setTunnelProtocol(proto, bundleIdentifier: providerBundleIdentifier, domain: domain)
 
         ret.protocolConfiguration = proto
         ret.localizedDescription = "Octelium"
@@ -205,20 +258,38 @@ final class VPNController {
         ret.isOnDemandEnabled = onDemand
 
         try await save(ret)
-        try await ret.loadFromPreferences()
-
-        if manager !== ret {
-            setManager(ret)
-        } else {
-            onChange?()
-        }
+        setManager(ret)
 
         return ret
     }
 
     private func save(_ arg: NETunnelProviderManager) async throws {
+        savingCount += 1
+        revision += 1
+
+        var ret: Error?
+        do {
+            try await doSave(arg)
+        } catch {
+            ret = error
+            needsLoad = true
+        }
+
+        savingCount -= 1
+        if savingCount == 0 && needsLoad {
+            needsLoad = false
+            await load()
+        }
+
+        if let ret {
+            throw ret
+        }
+    }
+
+    private func doSave(_ arg: NETunnelProviderManager) async throws {
         do {
             try await arg.saveToPreferences()
+            try await arg.loadFromPreferences()
         } catch {
             let err = error as NSError
             if err.domain == NEVPNErrorDomain && err.code == NEVPNError.configurationReadWriteFailed.rawValue {
@@ -232,26 +303,38 @@ final class VPNController {
         }
     }
 
-    private func setManager(_ arg: NETunnelProviderManager?) {
-        if let observer {
-            NotificationCenter.default.removeObserver(observer)
+    private func isOwned(_ arg: NETunnelProviderManager) -> Bool {
+        isTunnelOwned(getTunnelProtocol(arg))
+    }
+
+    private func setManagers(_ arg: [NETunnelProviderManager]) {
+        let domain = self.domain
+
+        managers = arg
+        selectManager { domain != nil && getTunnelDomain(getTunnelProtocol($0)) == domain }
+        refresh()
+    }
+
+    private func setManager(_ arg: NETunnelProviderManager) {
+        if !managers.contains(where: { $0 === arg }) {
+            managers.append(arg)
         }
 
-        observer = nil
-        manager = arg
+        selectManager { $0 === arg }
+        onChange?()
+    }
 
-        if let arg {
-            observer = NotificationCenter.default.addObserver(
-                forName: .NEVPNStatusDidChange,
-                object: arg.connection,
-                queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.onChange?()
-                }
-            }
+    private func refresh() {
+        if !isVPNActive(state) {
+            selectManager { isVPNActive(getVPNState($0.connection.status)) }
         }
 
         onChange?()
+    }
+
+    private func selectManager(_ fn: (NETunnelProviderManager) -> Bool) {
+        if let idx = managers.firstIndex(where: fn) {
+            managers.swapAt(0, idx)
+        }
     }
 }

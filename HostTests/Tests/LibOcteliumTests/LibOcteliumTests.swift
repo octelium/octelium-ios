@@ -7,17 +7,12 @@ import XCTest
 
 @testable import LibOctelium
 
-#if canImport(Darwin)
-import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#endif
-
 private final class Handler: TunnelHandler {
     private struct State {
         var statuses: [TunnelStatus] = []
         var logs: [LogEntry] = []
         var requests: [(UInt64, TunnelRequest)] = []
+        var readCount = 0
     }
 
     private let state = Mutex(State())
@@ -25,6 +20,16 @@ private final class Handler: TunnelHandler {
     var logs: [LogEntry] {
         state.withLock { $0.logs }
     }
+
+    var readCount: Int {
+        state.withLock { $0.readCount }
+    }
+
+    func readPackets() {
+        state.withLock { $0.readCount += 1 }
+    }
+
+    func writePackets(_ packets: [Data]) {}
 
     func onStatus(_ status: TunnelStatus) {
         state.withLock { $0.statuses.append(status) }
@@ -60,6 +65,12 @@ private final class Handler: TunnelHandler {
         }
     }
 
+    func awaitReadCount(_ arg: Int) async throws {
+        _ = try await wait("the packets to be read") {
+            state.withLock { $0.readCount >= arg ? true : nil }
+        }
+    }
+
     private func wait<T>(_ name: String, _ fn: () -> T?) async throws -> T {
         let deadline = Date().addingTimeInterval(10)
 
@@ -76,17 +87,6 @@ private final class Handler: TunnelHandler {
 }
 
 final class LibOcteliumTests: XCTestCase {
-
-    private var tmp: URL!
-
-    override func setUpWithError() throws {
-        tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
-    }
-
-    override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: tmp)
-    }
 
     private func getGateway(_ id: String, _ tunnelMode: TunnelMode) -> Userv1.Gateway {
         var ret = Userv1.Gateway()
@@ -132,16 +132,13 @@ final class LibOcteliumTests: XCTestCase {
         return TunnelConfig(
             domain: "example.com",
             state: state,
-            preferences: TunnelPreferences(tunnelMode: tunnelMode, dnsMode: .default)
+            preferences: TunnelPreferences(tunnelMode: tunnelMode, dnsMode: .default, keepAliveSeconds: -1)
         )
     }
 
-    private func openFIFO() throws -> Int32 {
-        let path = tmp.appendingPathComponent("tun").path
-        XCTAssertEqual(0, mkfifo(path, 0o600))
-
-        let ret = open(path, O_RDWR)
-        XCTAssertGreaterThanOrEqual(ret, 0)
+    private func getPacket() -> Data {
+        var ret = Data([0x45, 0, 0, 28, 0, 0, 0, 0, 64, 17, 0, 0, 10, 200, 0, 2, 10, 100, 0, 1])
+        ret.append(contentsOf: [0x30, 0x39, 0, 53, 0, 8, 0, 0])
         return ret
     }
 
@@ -149,7 +146,7 @@ final class LibOcteliumTests: XCTestCase {
         XCTAssertEqual(abiVersionMajor, octelium_abi_version() >> 16)
         XCTAssertEqual(LibOctelium.hostABIVersion, LibOctelium.getABIVersion())
         XCTAssertFalse(LibOctelium.getVersion().isEmpty)
-        XCTAssertEqual("3.0", formatABIVersion(LibOctelium.getABIVersion()))
+        XCTAssertEqual("4.0", formatABIVersion(LibOctelium.getABIVersion()))
         XCTAssertNoThrow(try LibOctelium.checkABI())
     }
 
@@ -162,7 +159,8 @@ final class LibOcteliumTests: XCTestCase {
             XCTAssertFalse((err as? TunnelError)?.message.isEmpty ?? true)
         }
 
-        try lib.setConfig(getConfig())
+        let revision = try lib.setConfig(getConfig())
+        XCTAssertGreaterThan(revision, 0)
 
         let (id, req) = try await handler.awaitRequest()
         guard case .applyNetworkConfig(let cfg) = req else {
@@ -179,16 +177,19 @@ final class LibOcteliumTests: XCTestCase {
         let spec = try getTunnelSpec(cfg)
         XCTAssertEqual(["10.100.0.0/16", "fdee:100::/64"], spec.routes.map(\.description))
 
-        XCTAssertEqual(TunnelError.Code.notFound.rawValue, lib.complete(id + 1000, .applyNetworkConfig(tunFD: nil)))
+        XCTAssertEqual(TunnelError.Code.notFound.rawValue, lib.complete(id + 1000, .applyNetworkConfig))
 
-        let fd = try openFIFO()
-        defer {
-            close(fd)
-        }
+        XCTAssertEqual(0, handler.readCount)
+        XCTAssertEqual(0, lib.complete(id, .applyNetworkConfig))
 
-        XCTAssertEqual(0, lib.complete(id, .applyNetworkConfig(tunFD: fd)))
+        let st = try await handler.awaitStatus { $0.state == .connected }
+        XCTAssertEqual(revision, st.revision)
 
-        _ = try await handler.awaitStatus { $0.state == .connected }
+        try await handler.awaitReadCount(1)
+        XCTAssertEqual(0, lib.sendPackets([getPacket(), getPacket()]))
+        try await handler.awaitReadCount(2)
+        XCTAssertEqual(0, lib.sendPackets([]))
+        try await handler.awaitReadCount(3)
 
         lib.setNetworkState(NetworkState(isAvailable: false, id: ""))
         _ = try await handler.awaitStatus { $0.state == .reconnecting }
@@ -201,7 +202,8 @@ final class LibOcteliumTests: XCTestCase {
         lib.close()
         lib.close()
 
-        XCTAssertEqual(TunnelError.Code.notFound.rawValue, lib.complete(id, .applyNetworkConfig(tunFD: nil)))
+        XCTAssertEqual(TunnelError.Code.notFound.rawValue, lib.complete(id, .applyNetworkConfig))
+        XCTAssertEqual(TunnelError.Code.notFound.rawValue, lib.sendPackets([getPacket()]))
         XCTAssertThrowsError(try lib.setConfig(getConfig())) { err in
             XCTAssertEqual(.invalidState, (err as? TunnelError)?.code)
         }
@@ -215,7 +217,7 @@ final class LibOcteliumTests: XCTestCase {
             XCTAssertEqual(.invalidArgument, (err as? TunnelError)?.code)
         }
 
-        try lib.setConfig(getConfig(presharedKeyRoot: Data(repeating: 3, count: 32)))
+        _ = try lib.setConfig(getConfig(presharedKeyRoot: Data(repeating: 3, count: 32)))
         _ = try await handler.awaitRequest()
 
         lib.close()
@@ -225,16 +227,11 @@ final class LibOcteliumTests: XCTestCase {
         let handler = Handler()
         let lib = try LibOctelium.create(handler, logLevel: .debug)
 
-        try lib.setConfig(getConfig(tunnelMode: .quicv0, key: nil))
+        _ = try lib.setConfig(getConfig(tunnelMode: .quicv0, key: nil))
 
         let (applyID, _) = try await handler.awaitRequest()
 
-        let fd = try openFIFO()
-        defer {
-            close(fd)
-        }
-
-        XCTAssertEqual(0, lib.complete(applyID, .applyNetworkConfig(tunFD: fd)))
+        XCTAssertEqual(0, lib.complete(applyID, .applyNetworkConfig))
 
         let (tokenID, token) = try await handler.awaitRequest()
         XCTAssertEqual(.getAccessToken, token)
@@ -251,7 +248,7 @@ final class LibOcteliumTests: XCTestCase {
         let handler = Handler()
         let lib = try LibOctelium.create(handler)
 
-        try lib.setConfig(getConfig())
+        _ = try lib.setConfig(getConfig())
 
         let (id, _) = try await handler.awaitRequest()
         XCTAssertEqual(0, lib.complete(id, .error(.platform, "The VPN configuration could not be applied")))

@@ -62,6 +62,12 @@ final class NetworkSettingsTests: XCTestCase {
         XCTAssertEqual(["local.example.com"], ret.dnsSettings?.searchDomains)
     }
 
+    func testGetPacketProtocol() {
+        XCTAssertEqual(AF_INET, getPacketProtocol(Data([0x45, 0])).int32Value)
+        XCTAssertEqual(AF_INET6, getPacketProtocol(Data([0x60, 0])).int32Value)
+        XCTAssertEqual(AF_INET, getPacketProtocol(Data()).int32Value)
+    }
+
     func testSingleFamily() throws {
         do {
             let ret = getNetworkSettings(try getSpec(addresses: ["fdee:1::5/128"], routes: ["fdee:1::/64"]))

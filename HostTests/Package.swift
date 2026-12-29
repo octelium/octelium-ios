@@ -31,6 +31,8 @@ let package = Package(
             linkerSettings: [
                 .unsafeFlags(["-L\(hostLibDir)"]),
                 .linkedLibrary("octelium"),
+                .linkedFramework("Security", .when(platforms: [.macOS])),
+                .linkedFramework("CoreFoundation", .when(platforms: [.macOS])),
                 .linkedLibrary("gcc_s", .when(platforms: [.linux])),
                 .linkedLibrary("util", .when(platforms: [.linux])),
                 .linkedLibrary("rt", .when(platforms: [.linux])),

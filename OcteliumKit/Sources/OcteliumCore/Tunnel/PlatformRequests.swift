@@ -3,7 +3,11 @@ import OcteliumProto
 import Synchronization
 
 public protocol TunnelHost: Sendable {
-    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws -> Int32?
+    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws
+
+    func readPackets(_ handler: @escaping @Sendable ([Data]) -> Void)
+
+    func writePackets(_ packets: [Data])
 }
 
 public final class PlatformRequestHandler: Sendable {
@@ -56,8 +60,8 @@ public final class PlatformRequestHandler: Sendable {
         }
 
         do {
-            let tunFD = try await host.apply(domain: domain, generation: generation, spec: spec)
-            return .applyNetworkConfig(tunFD: tunFD)
+            try await host.apply(domain: domain, generation: generation, spec: spec)
+            return .applyNetworkConfig
         } catch {
             return getPlatformErrorResponse(getErrorMessage(error))
         }

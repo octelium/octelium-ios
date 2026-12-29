@@ -88,12 +88,20 @@ final class Connector: Sendable {
     }
 
     private func doRun(_ tunnel: any Tunnel, _ handler: Handler) async throws {
+        var opts = self.opts
         var isConnected = false
         var attempt = 0
 
         while true {
-            let ret = await tryConnect(tunnel, handler, wasConnected: isConnected)
+            let ret = await tryConnect(opts, tunnel, handler, wasConnected: isConnected)
             try Task.checkCancellation()
+
+            if opts.hasL3ModeFallback, let err = ret.err, getStatusCode(err) == .invalidArgument {
+                logger.debug("Falling back to IPv4 for the domain \(domain)")
+                opts.hasL3ModeFallback = false
+                opts.l3Mode = .v4
+                continue
+            }
 
             if !ret.needsReconnect {
                 if let err = ret.err {
@@ -119,7 +127,12 @@ final class Connector: Sendable {
         }
     }
 
-    private func tryConnect(_ tunnel: any Tunnel, _ handler: Handler, wasConnected: Bool) async -> TryConnectResult {
+    private func tryConnect(
+        _ opts: ConnectOptions,
+        _ tunnel: any Tunnel,
+        _ handler: Handler,
+        wasConnected: Bool
+    ) async -> TryConnectResult {
         let token: String
         do {
             token = try await credentials()
@@ -128,7 +141,7 @@ final class Connector: Sendable {
         }
 
         do {
-            return try await doTryConnect(token, tunnel, handler, wasConnected: wasConnected)
+            return try await doTryConnect(token, opts, tunnel, handler, wasConnected: wasConnected)
         } catch {
             return TryConnectResult(err: error, needsReconnect: needsReconnect(error))
         }
@@ -136,6 +149,7 @@ final class Connector: Sendable {
 
     private func doTryConnect(
         _ token: String,
+        _ opts: ConnectOptions,
         _ tunnel: any Tunnel,
         _ handler: Handler,
         wasConnected: Bool
@@ -209,7 +223,9 @@ final class Connector: Sendable {
         let initAt = initial.hasCreatedAt ? initial.createdAt.date : nil
         var state = initial.state
 
-        try tunnel.setConfig(getTunnelConfig(state))
+        let revision = try tunnel.setConfig(getTunnelConfig(state))
+        var pending = [(revision, state)]
+        var applied: Userv1.ConnectionState?
 
         let keepAliveInterval = self.keepAliveInterval
         keepAliveTask = Task {
@@ -226,20 +242,26 @@ final class Connector: Sendable {
         var isConnected = false
 
         func onStatus(_ arg: TunnelStatus) -> TryConnectResult? {
-            tunnelStatus = arg
-
             let err = arg.error.map { TunnelError($0, arg.message) }
 
+            while let (revision, state) = pending.first, revision <= arg.revision {
+                applied = state
+                pending.removeFirst()
+            }
+
             switch arg.state {
-            case .connected:
-                if !isConnected {
-                    logger.info("Connected to the domain \(domain)")
-                }
-                isConnected = true
-                onEvent(.connected(getConnection(state, handler)))
-            case .connecting, .reconnecting:
-                if isConnected {
-                    onEvent(.reconnecting(err, getConnection(state, handler)))
+            case .connected, .connecting, .reconnecting:
+                if arg.state == .connected, let applied {
+                    if !isConnected {
+                        logger.info("Connected to the domain \(domain)")
+                    }
+                    if let err {
+                        logger.warn("The Connection to the domain \(domain) is degraded: \(getErrorMessage(err))")
+                    }
+                    isConnected = true
+                    onEvent(.connected(getConnection(applied, handler)))
+                } else if isConnected, let applied {
+                    onEvent(.reconnecting(err, getConnection(applied, handler)))
                 } else if let err {
                     onEvent(wasConnected ? .reconnecting(err, nil) : .connecting(err))
                 }
@@ -285,16 +307,12 @@ final class Connector: Sendable {
                     continue
                 }
 
-                state = next
-
                 do {
-                    try tunnel.setConfig(getTunnelConfig(state))
+                    let revision = try tunnel.setConfig(getTunnelConfig(next))
+                    pending.append((revision, next))
+                    state = next
                 } catch {
                     logger.error("Could not handle the state: \(getErrorMessage(error))")
-                }
-
-                if isConnected && tunnelStatus.state == .connected {
-                    onEvent(.connected(getConnection(state, handler)))
                 }
             }
         }
@@ -329,6 +347,7 @@ private final class Handler: TunnelHandler {
     }
 
     private let domain: String
+    private let host: any TunnelHost
     private let platform: PlatformRequestHandler
     private let credentials: @Sendable () async throws -> String
     private let logger: LogWriter
@@ -341,6 +360,7 @@ private final class Handler: TunnelHandler {
         logger: LogWriter
     ) {
         self.domain = domain
+        self.host = host
         self.platform = PlatformRequestHandler(host: host)
         self.credentials = credentials
         self.logger = logger
@@ -416,6 +436,16 @@ private final class Handler: TunnelHandler {
                 self.state.withLock { _ = $0.tasks.removeValue(forKey: id) }
             }
         }
+    }
+
+    func readPackets() {
+        host.readPackets { [weak self] packets in
+            _ = self?.state.withLock { $0.tunnel }?.sendPackets(packets)
+        }
+    }
+
+    func writePackets(_ packets: [Data]) {
+        host.writePackets(packets)
     }
 
     private func handle(_ requestID: UInt64, _ request: TunnelRequest) async {

@@ -86,11 +86,13 @@ public struct TunnelStatus: Equatable, Sendable {
     public let state: TunnelState
     public let error: TunnelError.Code?
     public let message: String
+    public let revision: UInt64
 
-    public init(state: TunnelState, error: TunnelError.Code? = nil, message: String = "") {
+    public init(state: TunnelState, error: TunnelError.Code? = nil, message: String = "", revision: UInt64 = 0) {
         self.state = state
         self.error = error
         self.message = message
+        self.revision = revision
     }
 }
 
@@ -135,7 +137,7 @@ public enum TunnelRequest: Equatable, Sendable {
 }
 
 public enum TunnelResponse: Equatable, Sendable {
-    case applyNetworkConfig(tunFD: Int32?)
+    case applyNetworkConfig
     case getAccessToken(String)
     case error(TunnelError.Code, String)
 }
@@ -146,14 +148,20 @@ public protocol TunnelHandler: AnyObject, Sendable {
     func onLog(_ log: LogEntry)
 
     func onRequest(_ requestID: UInt64, _ request: TunnelRequest)
+
+    func readPackets()
+
+    func writePackets(_ packets: [Data])
 }
 
 public protocol Tunnel: Sendable {
-    func setConfig(_ config: TunnelConfig) throws
+    func setConfig(_ config: TunnelConfig) throws -> UInt64
 
     func setNetworkState(_ state: NetworkState)
 
     func complete(_ requestID: UInt64, _ response: TunnelResponse) -> Int32
+
+    func sendPackets(_ packets: [Data]) -> Int32
 
     func close()
 }

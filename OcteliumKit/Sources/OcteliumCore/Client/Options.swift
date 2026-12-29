@@ -30,6 +30,7 @@ public func getConnectOptions(_ arg: Daemonv1.ConnectionOptions?) throws -> Conn
 
     return ConnectOptions(
         l3Mode: l3Mode,
+        hasL3ModeFallback: o.l3Mode == .unspecified,
         tunnelMode: o.tunnelMode == .quicv0 ? .quicv0 : .wireguard,
         dnsMode: dnsMode
     )

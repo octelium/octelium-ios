@@ -123,6 +123,25 @@ private struct AppSettings: View {
                 ValueText(text: model.isOnDemandEnabled ? (model.tunnel.domain ?? "On") : "Off")
             }
 
+            if let url = URL(string: privacyPolicyURL) {
+                SettingRow(title: "Privacy Policy", description: "How your data is handled.") {
+                    Link(destination: url) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.up.right.square")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text("Open")
+                                .font(.ubuntu(12, .bold))
+                        }
+                        .foregroundStyle(colors.strong)
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(colors.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(colors.lineStrong, lineWidth: 1))
+                    }
+                    .accessibilityLabel("Open the Privacy Policy")
+                }
+            }
+
             SettingRow(title: "Diagnostics", description: "Runtime information for troubleshooting.", isLast: true) {
                 NavigationLink(value: SettingsDestination.diagnostics) {
                     HStack(spacing: 6) {

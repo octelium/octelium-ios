@@ -3,15 +3,18 @@ import OcteliumProto
 
 public struct ConnectOptions: Equatable, Sendable {
     public var l3Mode: Userv1.ConnectRequest.Initialize.L3Mode
+    public var hasL3ModeFallback: Bool
     public var tunnelMode: TunnelMode
     public var dnsMode: DNSMode
 
     public init(
         l3Mode: Userv1.ConnectRequest.Initialize.L3Mode = .v6,
+        hasL3ModeFallback: Bool = false,
         tunnelMode: TunnelMode = .wireguard,
         dnsMode: DNSMode = .default
     ) {
         self.l3Mode = l3Mode
+        self.hasL3ModeFallback = hasL3ModeFallback
         self.tunnelMode = tunnelMode
         self.dnsMode = dnsMode
     }

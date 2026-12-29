@@ -56,6 +56,7 @@ final class FakeCluster: Sendable {
         var refreshTokens: Set<String> = []
         var expiresIn: Int64 = 3600
         var connectionState = getTestConnectionState()
+        var connectError: RPCError?
         var userType: Userv1.GetStatusResponse.User.Spec.TypeEnum = .human
         var nextID = 0
     }
@@ -85,6 +86,10 @@ final class FakeCluster: Sendable {
 
     func setExpiresIn(_ arg: Int64) {
         state.withLock { $0.expiresIn = arg }
+    }
+
+    func setConnectError(_ arg: RPCError?) {
+        state.withLock { $0.connectError = arg }
     }
 
     func clearRefreshTokens() {
@@ -193,6 +198,21 @@ final class FakeCluster: Sendable {
         _ requests: RPCAsyncSequence<Userv1.ConnectRequest, any Error>,
         _ writer: RPCWriter<Userv1.ConnectResponse>
     ) async throws {
+        let connectError = state.withLock { st in
+            let ret = st.connectError
+            st.connectError = nil
+            return ret
+        }
+
+        if let connectError {
+            for try await req in requests {
+                state.withLock { $0.initRequests.append(req) }
+                break
+            }
+
+            throw connectError
+        }
+
         let (events, cont) = AsyncStream.makeStream(of: SessionMessage.self)
 
         let initial = state.withLock { st in
@@ -337,6 +357,8 @@ final class FakeTunnel: Tunnel {
         var configs: [TunnelConfig] = []
         var networkStates: [NetworkState] = []
         var responses: [(UInt64, TunnelResponse)] = []
+        var packets: [Data] = []
+        var revision: UInt64 = 0
         var isClosed = false
         var nextID: UInt64 = 0
         var tunnelState = TunnelState.idle
@@ -362,11 +384,15 @@ final class FakeTunnel: Tunnel {
         state.withLock { $0.responses }
     }
 
+    var packets: [Data] {
+        state.withLock { $0.packets }
+    }
+
     var isClosed: Bool {
         state.withLock { $0.isClosed }
     }
 
-    func setConfig(_ config: TunnelConfig) throws {
+    func setConfig(_ config: TunnelConfig) throws -> UInt64 {
         state.withLock { st in
             st.configs.append(config)
 
@@ -376,13 +402,17 @@ final class FakeTunnel: Tunnel {
 
             st.nextID += 1
             let cfg = getNetworkConfig(config, st.nextID)
+            let revision = UInt64(st.configs.count)
 
             if let applied = st.applied, getNetworkConfig(config, applied.generation) == applied {
+                st.revision = revision
                 setStatusLocked(&st, TunnelStatus(state: .connected))
-                return
+                return revision
             }
 
             handler.onRequest(st.nextID, .applyNetworkConfig(cfg))
+
+            return revision
         }
     }
 
@@ -402,6 +432,7 @@ final class FakeTunnel: Tunnel {
             case .applyNetworkConfig:
                 if let config = st.configs.last {
                     st.applied = getNetworkConfig(config, requestID)
+                    st.revision = UInt64(st.configs.count)
                 }
                 setStatusLocked(&st, TunnelStatus(state: .connected))
             case .error(let code, let message):
@@ -414,6 +445,25 @@ final class FakeTunnel: Tunnel {
 
             return 0
         }
+    }
+
+    func sendPackets(_ packets: [Data]) -> Int32 {
+        state.withLock { st in
+            if st.isClosed {
+                return TunnelError.Code.notFound.rawValue
+            }
+
+            st.packets += packets
+            return 0
+        }
+    }
+
+    func readPackets() {
+        handler.readPackets()
+    }
+
+    func writePackets(_ packets: [Data]) {
+        handler.writePackets(packets)
     }
 
     func setStatus(_ arg: TunnelStatus) {
@@ -434,7 +484,9 @@ final class FakeTunnel: Tunnel {
 
     private func setStatusLocked(_ st: inout State, _ arg: TunnelStatus) {
         st.tunnelState = arg.state
-        handler.onStatus(arg)
+        handler.onStatus(
+            TunnelStatus(state: arg.state, error: arg.error, message: arg.message, revision: st.revision)
+        )
     }
 
     private func getNetworkConfig(_ config: TunnelConfig, _ generation: UInt64) -> NetworkConfig {
@@ -454,6 +506,9 @@ final class FakeHost: TunnelHost {
     private struct State {
         var err: (any Error)?
         var specs: [(String, TunnelSpec)] = []
+        var isPaused = false
+        var packets: [Data] = []
+        var reader: (@Sendable ([Data]) -> Void)?
     }
 
     private let state = Mutex(State())
@@ -462,11 +517,41 @@ final class FakeHost: TunnelHost {
         state.withLock { $0.specs }
     }
 
+    var packets: [Data] {
+        state.withLock { $0.packets }
+    }
+
     func setError(_ arg: (any Error)?) {
         state.withLock { $0.err = arg }
     }
 
-    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws -> Int32? {
+    func setPaused(_ arg: Bool) {
+        state.withLock { $0.isPaused = arg }
+    }
+
+    func sendPackets(_ packets: [Data]) {
+        let reader = state.withLock { st in
+            let ret = st.reader
+            st.reader = nil
+            return ret
+        }
+
+        reader?(packets)
+    }
+
+    func readPackets(_ handler: @escaping @Sendable ([Data]) -> Void) {
+        state.withLock { $0.reader = handler }
+    }
+
+    func writePackets(_ packets: [Data]) {
+        state.withLock { $0.packets += packets }
+    }
+
+    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws {
+        while state.withLock({ $0.isPaused }) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
         try state.withLock { st in
             if let err = st.err {
                 throw err
@@ -474,8 +559,6 @@ final class FakeHost: TunnelHost {
 
             st.specs.append((domain, spec))
         }
-
-        return nil
     }
 }
 

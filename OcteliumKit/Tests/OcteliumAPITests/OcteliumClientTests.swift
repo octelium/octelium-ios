@@ -433,6 +433,84 @@ final class OcteliumClientTests: XCTestCase {
         await c.close()
     }
 
+    func testL3ModeFallback() async throws {
+        let c = try getClient()
+        try await authenticate(c)
+
+        cluster.setConnectError(RPCError(code: .invalidArgument, message: "IPv6 is not supported"))
+        try await connect(c)
+        XCTAssertEqual([.v6, .v4], cluster.initRequests.map(\.initialize.l3Mode))
+
+        let op = try await c.disconnect("example.com")
+        XCTAssertEqual(.disconnect, op.type)
+        _ = try await awaitDomain { $0.connection.state == .disconnected && $0.lastOperation.state == .succeeded }
+
+        var settings = Daemonv1.DomainSettings()
+        settings.connectionOptions.l3Mode = .v6
+        _ = try await c.updateDomainSettings("example.com", settings)
+
+        cluster.setConnectError(RPCError(code: .invalidArgument, message: "IPv6 is not supported"))
+        _ = try await c.connect("example.com")
+
+        let st = try await awaitDomain { $0.connection.state == .disconnected && $0.lastOperation.state == .failed }
+        XCTAssertTrue(st.hasLastError)
+        XCTAssertEqual([.v6, .v4, .v6], cluster.initRequests.map(\.initialize.l3Mode))
+
+        await c.close()
+    }
+
+    func testAppliedConfig() async throws {
+        let c = try getClient()
+        try await authenticate(c)
+        try await connect(c)
+
+        let tunnel = try XCTUnwrap(tunnels.last)
+
+        host.setPaused(true)
+
+        var arg = Userv1.ConnectResponse.UpdateDNS()
+        arg.dns.servers = ["fdee:1::54"]
+        cluster.send(getResponse(.updateDns(arg), createdAt: nil))
+
+        try await awaitCondition { tunnel.configs.count == 2 }
+        tunnel.setStatus(TunnelStatus(state: .connected, error: .transport, message: "A Gateway is unreachable"))
+        try await Task.sleep(for: .milliseconds(100))
+
+        var st = try await awaitDomain { $0.connection.state == .connected }
+        XCTAssertEqual(["fdee:1::53"], st.connection.dns.servers)
+
+        host.setPaused(false)
+
+        st = try await awaitDomain { $0.connection.dns.servers == ["fdee:1::54"] }
+        XCTAssertEqual(.connected, st.connection.state)
+
+        await c.close()
+    }
+
+    func testPackets() async throws {
+        let c = try getClient()
+        try await authenticate(c)
+        try await connect(c)
+
+        let tunnel = try XCTUnwrap(tunnels.last)
+        let packet = Data([0x45, 0, 0, 20])
+
+        host.sendPackets([packet])
+        XCTAssertTrue(tunnel.packets.isEmpty)
+
+        tunnel.readPackets()
+        host.sendPackets([packet, packet])
+        XCTAssertEqual([packet, packet], tunnel.packets)
+
+        host.sendPackets([packet])
+        XCTAssertEqual(2, tunnel.packets.count)
+
+        tunnel.writePackets([packet])
+        XCTAssertEqual([packet], host.packets)
+
+        await c.close()
+    }
+
     func testReconnect() async throws {
         let c = try getClient()
         try await authenticate(c)

@@ -57,6 +57,8 @@ targets:
       - framework: liboctelium/liboctelium.xcframework
         embed: false
       - sdk: NetworkExtension.framework
+      - sdk: Security.framework
+      - sdk: CoreFoundation.framework
 
   OcteliumTunnel:
     type: app-extension
@@ -84,6 +86,8 @@ targets:
       - framework: liboctelium/liboctelium.xcframework
         embed: false
       - sdk: NetworkExtension.framework
+      - sdk: Security.framework
+      - sdk: CoreFoundation.framework
 
   OcteliumTests:
     type: bundle.unit-test

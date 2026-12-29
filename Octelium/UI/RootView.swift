@@ -38,12 +38,16 @@ struct RootView: View {
             case .failed(let message, let isResettable):
                 StartupErrorView(message: message, isResettable: isResettable)
                     .transition(.opacity)
+            case .ready where needsDataDisclosure(model.prefs):
+                DataDisclosureView()
+                    .transition(.opacity)
             case .ready:
                 MainView()
                     .transition(.opacity)
             }
         }
         .animation(.smooth, value: model.runtimeState)
+        .animation(.smooth, value: model.prefs.dataDisclosure)
     }
 }
 

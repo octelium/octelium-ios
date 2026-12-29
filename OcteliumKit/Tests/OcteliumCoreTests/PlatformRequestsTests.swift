@@ -47,13 +47,11 @@ private final class Gate: Sendable {
 
 private final class FakeHost: TunnelHost {
     private let err: Error?
-    private let tunFD: Int32?
     private let gate: Gate?
     private let state = Mutex<[(String, UInt64, TunnelSpec)]>([])
 
-    init(err: Error? = nil, tunFD: Int32? = nil, gate: Gate? = nil) {
+    init(err: Error? = nil, gate: Gate? = nil) {
         self.err = err
-        self.tunFD = tunFD
         self.gate = gate
     }
 
@@ -61,7 +59,7 @@ private final class FakeHost: TunnelHost {
         state.withLock { $0 }
     }
 
-    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws -> Int32? {
+    func apply(domain: String, generation: UInt64, spec: TunnelSpec) async throws {
         await gate?.wait()
 
         if let err {
@@ -69,9 +67,11 @@ private final class FakeHost: TunnelHost {
         }
 
         state.withLock { $0.append((domain, generation, spec)) }
-
-        return tunFD
     }
+
+    func readPackets(_ handler: @escaping @Sendable ([Data]) -> Void) {}
+
+    func writePackets(_ packets: [Data]) {}
 }
 
 final class PlatformRequestsTests: XCTestCase {
@@ -93,7 +93,7 @@ final class PlatformRequestsTests: XCTestCase {
         let h = PlatformRequestHandler(host: host)
 
         let ret = await h.applyNetworkConfig("example.com", getConfig(generation: 3))
-        XCTAssertEqual(.applyNetworkConfig(tunFD: nil), ret)
+        XCTAssertEqual(.applyNetworkConfig, ret)
 
         XCTAssertEqual(1, host.specs.count)
         let (domain, generation, spec) = host.specs[0]
@@ -101,11 +101,6 @@ final class PlatformRequestsTests: XCTestCase {
         XCTAssertEqual(3, generation)
         XCTAssertEqual(1280, spec.mtu)
         XCTAssertEqual(["10.1.0.0/16"], spec.routes.map(\.description))
-    }
-
-    func testApplyNetworkConfigWithFD() async throws {
-        let ret = await PlatformRequestHandler(host: FakeHost(tunFD: 100)).applyNetworkConfig("example.com", getConfig())
-        XCTAssertEqual(.applyNetworkConfig(tunFD: 100), ret)
     }
 
     private func waitFor(
@@ -134,9 +129,9 @@ final class PlatformRequestsTests: XCTestCase {
         let ret3 = await h.applyNetworkConfig("example.com", getConfig(generation: 6))
 
         XCTAssertEqual([5, 6], host.specs.map { $0.1 })
-        XCTAssertEqual(.applyNetworkConfig(tunFD: nil), ret1)
+        XCTAssertEqual(.applyNetworkConfig, ret1)
         XCTAssertEqual("The tunnel configuration is stale", getPlatformMessage(ret2))
-        XCTAssertEqual(.applyNetworkConfig(tunFD: nil), ret3)
+        XCTAssertEqual(.applyNetworkConfig, ret3)
     }
 
     func testStaleGenerationWhileApplying() async throws {
@@ -163,9 +158,9 @@ final class PlatformRequestsTests: XCTestCase {
         let ret3 = await task3.value
 
         XCTAssertEqual([1, 3], host.specs.map { $0.1 })
-        XCTAssertEqual(.applyNetworkConfig(tunFD: nil), ret1)
+        XCTAssertEqual(.applyNetworkConfig, ret1)
         XCTAssertEqual("The tunnel configuration is stale", getPlatformMessage(ret2))
-        XCTAssertEqual(.applyNetworkConfig(tunFD: nil), ret3)
+        XCTAssertEqual(.applyNetworkConfig, ret3)
     }
 
     func testErrors() async throws {

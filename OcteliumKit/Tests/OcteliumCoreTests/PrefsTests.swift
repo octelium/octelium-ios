@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 
 @testable import OcteliumCore
@@ -24,6 +25,19 @@ final class PrefsTests: XCTestCase {
             XCTAssertEqual("example.com", normalizePrefs("light", " Example.COM ", false).primaryDomain)
             XCTAssertNil(normalizePrefs("light", "   ", false).primaryDomain)
         }
+        do {
+            XCTAssertEqual(0, normalizePrefs("light", nil, false).dataDisclosure)
+            XCTAssertEqual(0, normalizePrefs("light", nil, false, -1).dataDisclosure)
+            XCTAssertEqual(1, normalizePrefs("light", nil, false, 1).dataDisclosure)
+        }
+    }
+
+    func testNeedsDataDisclosure() {
+        XCTAssertTrue(needsDataDisclosure(defaultPrefs))
+        XCTAssertTrue(needsDataDisclosure(Prefs(dataDisclosure: dataDisclosureVersion - 1)))
+        XCTAssertFalse(needsDataDisclosure(Prefs(dataDisclosure: dataDisclosureVersion)))
+        XCTAssertFalse(needsDataDisclosure(Prefs(dataDisclosure: dataDisclosureVersion + 1)))
+        XCTAssertEqual("https", URL(string: privacyPolicyURL)?.scheme)
     }
 
     func testResolveTheme() {
