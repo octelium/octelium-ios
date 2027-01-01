@@ -33,6 +33,11 @@ service MainService {
 
   rpc Logout(LogoutRequest) returns (LogoutResponse) {}
 
+  rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse) {}
+
+  // RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+  // registration that is only kept for the clients that predate
+  // RegisterDevice.
   rpc RegisterDeviceBegin(RegisterDeviceBeginRequest)
       returns (RegisterDeviceBeginResponse) {}
   rpc RegisterDeviceFinish(RegisterDeviceFinishRequest)
@@ -118,8 +123,7 @@ message ClientLoginResponse {
 message LogoutRequest {}
 message LogoutResponse {}
 
-message RegisterDeviceBeginRequest {
-
+message RegisterDeviceRequest {
   message Info {
     enum OSType {
       OS_TYPE_UNKNOWN = 0;
@@ -128,6 +132,7 @@ message RegisterDeviceBeginRequest {
       MAC = 3;
       ANDROID = 4;
       IOS = 5;
+      CHROMEOS = 6;
     }
 
     OSType osType = 1;
@@ -140,40 +145,22 @@ message RegisterDeviceBeginRequest {
   Info info = 1;
 }
 
+message RegisterDeviceResponse {}
+
+message RegisterDeviceBeginRequest { RegisterDeviceRequest.Info info = 1; }
+
 message RegisterDeviceBeginResponse {
-  message Request {
-    message Command {
-      string command = 1;
-      repeated string args = 2;
-    }
-
-    message File { string path = 1; }
-
-    string uid = 1;
-    oneof type {
-      Command command = 2;
-      File file = 3;
-    }
-  }
+  reserved 2;
+  reserved "requests";
 
   string uid = 1;
-  repeated Request requests = 2;
 }
 
 message RegisterDeviceFinishRequest {
-  message Response {
-    string uid = 1;
-    message Command { bytes output = 1; }
-    message File { bytes output = 1; }
-
-    oneof type {
-      Command command = 2;
-      File file = 3;
-    }
-  }
+  reserved 2;
+  reserved "responses";
 
   string uid = 1;
-  repeated Response responses = 2;
 }
 
 message RegisterDeviceFinishResponse {}
@@ -387,10 +374,11 @@ message RunDeviceProbeBeginRequest {}
 
 message RunDeviceProbeBeginResponse {
   string attemptUID = 1;
-
   repeated DeviceProbe probes = 2;
 }
 
+// DeviceProbe is one bounded collection operation. Its oneof selects the
+// operation; the client returns exactly one result even when collection fails.
 message DeviceProbe {
   message RunCommand {
     string command = 1;
@@ -406,6 +394,17 @@ message DeviceProbe {
     string key = 1;
     string name = 2;
   }
+  message PlatformIdentifier {
+    enum Kind {
+      KIND_UNKNOWN = 0;
+      HARDWARE_SERIAL = 1;
+      HARDWARE_UUID = 2;
+      OS_INSTALLATION_ID = 3;
+      MAC_ADDRESS = 4;
+    }
+
+    Kind kind = 1;
+  }
 
   string probeID = 1;
   bool requireElevation = 2;
@@ -414,17 +413,42 @@ message DeviceProbe {
     RunCommand runCommand = 3;
     ReadFile readFile = 4;
     ReadRegistry readRegistry = 5;
+    PlatformIdentifier platformIdentifier = 6;
   }
 }
 
 message DeviceProbeResult {
-  string probeID = 1;
-  oneof type {
-    bytes output = 2;
-    string error = 3;
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    OK = 1;
+    NOT_FOUND = 2;
+    UNSUPPORTED = 3;
+    PERMISSION_REQUIRED = 4;
+    TIMEOUT = 5;
+    FAILED = 6;
   }
+
+  message List { repeated string items = 1; }
+
+  string probeID = 1;
+  Status status = 2;
+
+  oneof value {
+    string text = 3;
+    bytes data = 4;
+    List list = 5;
+  }
+
+  bool isTruncated = 6;
+  int32 exitCode = 7;
+  string detail = 8;
 }
 
+// RunDeviceProbeFinishRequest submits a result for every issued probe. Unknown
+// or duplicate probe IDs and incomplete submissions are rejected. The Cluster
+// enforces attempt expiry using its own clock and validates result sizes.
+// A provider adapter determines whether the evidence is sufficient for linking;
+// a collection failure is reported as a result rather than omitted.
 message RunDeviceProbeFinishRequest {
   string attemptUID = 1;
   repeated DeviceProbeResult results = 2;

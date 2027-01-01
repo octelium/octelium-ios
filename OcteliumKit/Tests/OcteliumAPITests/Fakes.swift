@@ -49,7 +49,9 @@ final class FakeCluster: Sendable {
     private struct State {
         var calls: [(String, Metadata)] = []
         var authenticateRequests: [Authv1.AuthenticateWithAuthenticationTokenRequest] = []
-        var registerRequests: [Authv1.RegisterDeviceBeginRequest] = []
+        var registerRequests: [Authv1.RegisterDeviceRequest] = []
+        var legacyRegisterRequests: [Authv1.RegisterDeviceBeginRequest] = []
+        var registerError: RPCError?
         var initRequests: [Userv1.ConnectRequest] = []
         var sessions: [AsyncStream<SessionMessage>.Continuation] = []
         var accessTokens: Set<String> = []
@@ -68,8 +70,12 @@ final class FakeCluster: Sendable {
         state.withLock { $0.authenticateRequests }
     }
 
-    var registerRequests: [Authv1.RegisterDeviceBeginRequest] {
+    var registerRequests: [Authv1.RegisterDeviceRequest] {
         state.withLock { $0.registerRequests }
+    }
+
+    var legacyRegisterRequests: [Authv1.RegisterDeviceBeginRequest] {
+        state.withLock { $0.legacyRegisterRequests }
     }
 
     var initRequests: [Userv1.ConnectRequest] {
@@ -86,6 +92,10 @@ final class FakeCluster: Sendable {
 
     func setExpiresIn(_ arg: Int64) {
         state.withLock { $0.expiresIn = arg }
+    }
+
+    func setRegisterError(_ arg: RPCError?) {
+        state.withLock { $0.registerError = arg }
     }
 
     func setConnectError(_ arg: RPCError?) {
@@ -183,8 +193,21 @@ final class FakeCluster: Sendable {
         return issueSessionToken()
     }
 
+    fileprivate func registerDevice(_ req: Authv1.RegisterDeviceRequest) throws -> Authv1.RegisterDeviceResponse {
+        let err = state.withLock { st in
+            st.registerRequests.append(req)
+            return st.registerError
+        }
+
+        if let err {
+            throw err
+        }
+
+        return Authv1.RegisterDeviceResponse()
+    }
+
     fileprivate func registerDeviceBegin(_ req: Authv1.RegisterDeviceBeginRequest) -> Authv1.RegisterDeviceBeginResponse {
-        state.withLock { $0.registerRequests.append(req) }
+        state.withLock { $0.legacyRegisterRequests.append(req) }
 
         var ret = Authv1.RegisterDeviceBeginResponse()
         ret.uid = "register-1"
@@ -276,6 +299,11 @@ private struct FakeService: RegistrableRPCService {
         registerUnary(&router, Octelium_Api_Main_Auth_V1_MainService.Method.Logout.descriptor) {
             (_: Authv1.LogoutRequest) in
             Authv1.LogoutResponse()
+        }
+
+        registerUnary(&router, Octelium_Api_Main_Auth_V1_MainService.Method.RegisterDevice.descriptor) {
+            (req: Authv1.RegisterDeviceRequest) in
+            try cluster.registerDevice(req)
         }
 
         registerUnary(&router, Octelium_Api_Main_Auth_V1_MainService.Method.RegisterDeviceBegin.descriptor) {

@@ -13,6 +13,8 @@ public enum Authv1 {
     public typealias AuthenticateWithRefreshTokenRequest = Octelium_Api_Main_Auth_V1_AuthenticateWithRefreshTokenRequest
     public typealias LogoutRequest = Octelium_Api_Main_Auth_V1_LogoutRequest
     public typealias LogoutResponse = Octelium_Api_Main_Auth_V1_LogoutResponse
+    public typealias RegisterDeviceRequest = Octelium_Api_Main_Auth_V1_RegisterDeviceRequest
+    public typealias RegisterDeviceResponse = Octelium_Api_Main_Auth_V1_RegisterDeviceResponse
     public typealias RegisterDeviceBeginRequest = Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest
     public typealias RegisterDeviceBeginResponse = Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse
     public typealias RegisterDeviceFinishRequest = Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest

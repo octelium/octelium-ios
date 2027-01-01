@@ -134,28 +134,41 @@ public final class Authenticator: Sendable {
     private func registerDevice(_ domain: String, _ refreshToken: String) async throws {
         let channel = try channels(domain)
 
-        var req = Authv1.RegisterDeviceBeginRequest()
-        req.info.osType = .ios
-        req.info.hostname = getDeviceHostname(device.name)
-        req.info.id = getDeviceID(device.installationID)
+        var info = Authv1.RegisterDeviceRequest.Info()
+        info.osType = .ios
+        info.hostname = getDeviceHostname(device.name)
+        info.id = getDeviceID(device.installationID)
 
-        let resp: Authv1.RegisterDeviceBeginResponse
         do {
-            resp = try await channel.registerDeviceBegin(req, refreshToken: refreshToken, timeout: callTimeout)
+            do {
+                var req = Authv1.RegisterDeviceRequest()
+                req.info = info
+                try await channel.registerDevice(req, refreshToken: refreshToken, timeout: callTimeout)
+            } catch let err as StatusError where err.code == .unimplemented {
+                logger.debug("RegisterDevice is not implemented by the Cluster. Falling back to the legacy registration")
+                try await registerDeviceLegacy(channel, info, refreshToken)
+            }
         } catch let err as StatusError where err.code == .alreadyExists {
             logger.debug("The Device is already registered to the domain \(domain)")
             return
         }
 
-        if !resp.requests.isEmpty {
-            throw ClientError("The Device registration requests are not supported on this platform")
-        }
+        logger.info("The Device is successfully registered to the domain \(domain)")
+    }
+
+    private func registerDeviceLegacy(
+        _ channel: any ClusterChannel,
+        _ info: Authv1.RegisterDeviceRequest.Info,
+        _ refreshToken: String
+    ) async throws {
+        var req = Authv1.RegisterDeviceBeginRequest()
+        req.info = info
+
+        let resp = try await channel.registerDeviceBegin(req, refreshToken: refreshToken, timeout: callTimeout)
 
         var finish = Authv1.RegisterDeviceFinishRequest()
         finish.uid = resp.uid
 
         try await channel.registerDeviceFinish(finish, refreshToken: refreshToken, timeout: callTimeout)
-
-        logger.info("The Device is successfully registered to the domain \(domain)")
     }
 }

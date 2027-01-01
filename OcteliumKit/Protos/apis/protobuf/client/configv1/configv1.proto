@@ -34,8 +34,11 @@ message Connection {
         ENVOY = 3;
       }
 
+      message SSH { repeated string trustUsers = 1; }
+
       bool isEnabled = 1;
       ProxyMode proxyMode = 2;
+      SSH ssh = 3;
     }
 
     message Linux {

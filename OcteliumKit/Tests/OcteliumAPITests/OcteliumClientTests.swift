@@ -166,7 +166,7 @@ final class OcteliumClientTests: XCTestCase {
             XCTAssertEqual(.ios, req.info.osType)
             XCTAssertEqual(getDeviceID(device.installationID), req.info.id)
             XCTAssertEqual("iPhone", req.info.hostname)
-            try await awaitCondition { !self.cluster.getCalls("RegisterDeviceFinish").isEmpty }
+            XCTAssertTrue(cluster.legacyRegisterRequests.isEmpty)
         }
 
         do {
@@ -179,6 +179,36 @@ final class OcteliumClientTests: XCTestCase {
         XCTAssertEqual("refresh-1", try getDB().getSessionToken("example.com")?.refreshToken)
 
         await c.close()
+    }
+
+    func testRegisterDeviceLegacy() async throws {
+        cluster.setRegisterError(RPCError(code: .unimplemented, message: "unknown method RegisterDevice"))
+
+        let c = try getClient()
+        let st = try await authenticate(c)
+        XCTAssertEqual(.authenticated, st.authentication.state)
+
+        XCTAssertEqual(1, cluster.registerRequests.count)
+        XCTAssertEqual(1, cluster.legacyRegisterRequests.count)
+        XCTAssertEqual(cluster.registerRequests.first?.info, cluster.legacyRegisterRequests.first?.info)
+        XCTAssertEqual(1, cluster.getCalls("RegisterDeviceFinish").count)
+
+        await c.close()
+    }
+
+    func testRegisterDeviceFailed() async throws {
+        for code in [RPCError.Code.alreadyExists, .permissionDenied] {
+            cluster.setRegisterError(RPCError(code: code, message: "Could not register the Device"))
+
+            let c = try getClient()
+            let st = try await authenticate(c)
+            XCTAssertEqual(.authenticated, st.authentication.state)
+            XCTAssertFalse(st.hasLastError)
+            await c.close()
+        }
+
+        XCTAssertEqual(2, cluster.registerRequests.count)
+        XCTAssertTrue(cluster.legacyRegisterRequests.isEmpty)
     }
 
     func testAuthenticateTokenFailed() async throws {

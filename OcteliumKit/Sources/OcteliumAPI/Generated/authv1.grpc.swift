@@ -100,6 +100,19 @@ public enum Octelium_Api_Main_Auth_V1_MainService: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "RegisterDevice" metadata.
+        public enum RegisterDevice: Sendable {
+            /// Request type for "RegisterDevice".
+            public typealias Input = Octelium_Api_Main_Auth_V1_RegisterDeviceRequest
+            /// Response type for "RegisterDevice".
+            public typealias Output = Octelium_Api_Main_Auth_V1_RegisterDeviceResponse
+            /// Descriptor for "RegisterDevice".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "octelium.api.main.auth.v1.MainService"),
+                method: "RegisterDevice",
+                type: .unary
+            )
+        }
         /// Namespace for "RegisterDeviceBegin" metadata.
         public enum RegisterDeviceBegin: Sendable {
             /// Request type for "RegisterDeviceBegin".
@@ -302,6 +315,7 @@ public enum Octelium_Api_Main_Auth_V1_MainService: Sendable {
             AuthenticateWithRefreshToken.descriptor,
             AuthenticateWithAuthenticator.descriptor,
             Logout.descriptor,
+            RegisterDevice.descriptor,
             RegisterDeviceBegin.descriptor,
             RegisterDeviceFinish.descriptor,
             GetAuthenticator.descriptor,
@@ -413,7 +427,27 @@ extension Octelium_Api_Main_Auth_V1_MainService {
             context: GRPCCore.ServerContext
         ) async throws -> GRPCCore.StreamingServerResponse<Octelium_Api_Main_Auth_V1_LogoutResponse>
 
+        /// Handle the "RegisterDevice" method.
+        ///
+        /// - Parameters:
+        ///   - request: A streaming request of `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` messages.
+        ///   - context: Context providing information about the RPC.
+        /// - Throws: Any error which occurred during the processing of the request. Thrown errors
+        ///     of type `RPCError` are mapped to appropriate statuses. All other errors are converted
+        ///     to an internal error.
+        /// - Returns: A streaming response of `Octelium_Api_Main_Auth_V1_RegisterDeviceResponse` messages.
+        func registerDevice(
+            request: GRPCCore.StreamingServerRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+            context: GRPCCore.ServerContext
+        ) async throws -> GRPCCore.StreamingServerResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>
+
         /// Handle the "RegisterDeviceBegin" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+        /// > registration that is only kept for the clients that predate
+        /// > RegisterDevice.
         ///
         /// - Parameters:
         ///   - request: A streaming request of `Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest` messages.
@@ -702,7 +736,27 @@ extension Octelium_Api_Main_Auth_V1_MainService {
             context: GRPCCore.ServerContext
         ) async throws -> GRPCCore.ServerResponse<Octelium_Api_Main_Auth_V1_LogoutResponse>
 
+        /// Handle the "RegisterDevice" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` message.
+        ///   - context: Context providing information about the RPC.
+        /// - Throws: Any error which occurred during the processing of the request. Thrown errors
+        ///     of type `RPCError` are mapped to appropriate statuses. All other errors are converted
+        ///     to an internal error.
+        /// - Returns: A response containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceResponse` message.
+        func registerDevice(
+            request: GRPCCore.ServerRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+            context: GRPCCore.ServerContext
+        ) async throws -> GRPCCore.ServerResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>
+
         /// Handle the "RegisterDeviceBegin" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+        /// > registration that is only kept for the clients that predate
+        /// > RegisterDevice.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest` message.
@@ -989,7 +1043,27 @@ extension Octelium_Api_Main_Auth_V1_MainService {
             context: GRPCCore.ServerContext
         ) async throws -> Octelium_Api_Main_Auth_V1_LogoutResponse
 
+        /// Handle the "RegisterDevice" method.
+        ///
+        /// - Parameters:
+        ///   - request: A `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` message.
+        ///   - context: Context providing information about the RPC.
+        /// - Throws: Any error which occurred during the processing of the request. Thrown errors
+        ///     of type `RPCError` are mapped to appropriate statuses. All other errors are converted
+        ///     to an internal error.
+        /// - Returns: A `Octelium_Api_Main_Auth_V1_RegisterDeviceResponse` to respond with.
+        func registerDevice(
+            request: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest,
+            context: GRPCCore.ServerContext
+        ) async throws -> Octelium_Api_Main_Auth_V1_RegisterDeviceResponse
+
         /// Handle the "RegisterDeviceBegin" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+        /// > registration that is only kept for the clients that predate
+        /// > RegisterDevice.
         ///
         /// - Parameters:
         ///   - request: A `Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest` message.
@@ -1261,6 +1335,17 @@ extension Octelium_Api_Main_Auth_V1_MainService.StreamingServiceProtocol {
             }
         )
         router.registerHandler(
+            forMethod: Octelium_Api_Main_Auth_V1_MainService.Method.RegisterDevice.descriptor,
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>(),
+            serializer: GRPCProtobuf.ProtobufSerializer<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>(),
+            handler: { request, context in
+                try await self.registerDevice(
+                    request: request,
+                    context: context
+                )
+            }
+        )
+        router.registerHandler(
             forMethod: Octelium_Api_Main_Auth_V1_MainService.Method.RegisterDeviceBegin.descriptor,
             deserializer: GRPCProtobuf.ProtobufDeserializer<Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest>(),
             serializer: GRPCProtobuf.ProtobufSerializer<Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse>(),
@@ -1480,6 +1565,17 @@ extension Octelium_Api_Main_Auth_V1_MainService.ServiceProtocol {
         context: GRPCCore.ServerContext
     ) async throws -> GRPCCore.StreamingServerResponse<Octelium_Api_Main_Auth_V1_LogoutResponse> {
         let response = try await self.logout(
+            request: GRPCCore.ServerRequest(stream: request),
+            context: context
+        )
+        return GRPCCore.StreamingServerResponse(single: response)
+    }
+
+    public func registerDevice(
+        request: GRPCCore.StreamingServerRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+        context: GRPCCore.ServerContext
+    ) async throws -> GRPCCore.StreamingServerResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse> {
+        let response = try await self.registerDevice(
             request: GRPCCore.ServerRequest(stream: request),
             context: context
         )
@@ -1713,6 +1809,19 @@ extension Octelium_Api_Main_Auth_V1_MainService.SimpleServiceProtocol {
     ) async throws -> GRPCCore.ServerResponse<Octelium_Api_Main_Auth_V1_LogoutResponse> {
         return GRPCCore.ServerResponse<Octelium_Api_Main_Auth_V1_LogoutResponse>(
             message: try await self.logout(
+                request: request.message,
+                context: context
+            ),
+            metadata: [:]
+        )
+    }
+
+    public func registerDevice(
+        request: GRPCCore.ServerRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+        context: GRPCCore.ServerContext
+    ) async throws -> GRPCCore.ServerResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse> {
+        return GRPCCore.ServerResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>(
+            message: try await self.registerDevice(
                 request: request.message,
                 context: context
             ),
@@ -2020,7 +2129,32 @@ extension Octelium_Api_Main_Auth_V1_MainService {
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Octelium_Api_Main_Auth_V1_LogoutResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
+        /// Call the "RegisterDevice" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` message.
+        ///   - serializer: A serializer for `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` messages.
+        ///   - deserializer: A deserializer for `Octelium_Api_Main_Auth_V1_RegisterDeviceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func registerDevice<Result>(
+            request: GRPCCore.ClientRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
         /// Call the "RegisterDeviceBegin" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+        /// > registration that is only kept for the clients that predate
+        /// > RegisterDevice.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest` message.
@@ -2472,7 +2606,43 @@ extension Octelium_Api_Main_Auth_V1_MainService {
             )
         }
 
+        /// Call the "RegisterDevice" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` message.
+        ///   - serializer: A serializer for `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` messages.
+        ///   - deserializer: A deserializer for `Octelium_Api_Main_Auth_V1_RegisterDeviceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func registerDevice<Result>(
+            request: GRPCCore.ClientRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Octelium_Api_Main_Auth_V1_MainService.Method.RegisterDevice.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
         /// Call the "RegisterDeviceBegin" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+        /// > registration that is only kept for the clients that predate
+        /// > RegisterDevice.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest` message.
@@ -3052,7 +3222,38 @@ extension Octelium_Api_Main_Auth_V1_MainService.ClientProtocol {
         )
     }
 
+    /// Call the "RegisterDevice" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func registerDevice<Result>(
+        request: GRPCCore.ClientRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.registerDevice(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "RegisterDeviceBegin" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+    /// > registration that is only kept for the clients that predate
+    /// > RegisterDevice.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest` message.
@@ -3576,7 +3777,42 @@ extension Octelium_Api_Main_Auth_V1_MainService.ClientProtocol {
         )
     }
 
+    /// Call the "RegisterDevice" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func registerDevice<Result>(
+        _ message: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Octelium_Api_Main_Auth_V1_RegisterDeviceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Octelium_Api_Main_Auth_V1_RegisterDeviceRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.registerDevice(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "RegisterDeviceBegin" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > RegisterDeviceBegin and RegisterDeviceFinish are the legacy two-step
+    /// > registration that is only kept for the clients that predate
+    /// > RegisterDevice.
     ///
     /// - Parameters:
     ///   - message: request message to send.

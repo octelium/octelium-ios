@@ -202,13 +202,13 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_LogoutResponse: Sendable {
   public init() {}
 }
 
-public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: Sendable {
+public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var info: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info {
-    get {_info ?? Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info()}
+  public var info: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info {
+    get {_info ?? Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info()}
     set {_info = newValue}
   }
   /// Returns true if `info` has been explicitly set.
@@ -223,7 +223,7 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: 
     // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
     // methods supported on all messages.
 
-    public var osType: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info.OSType = .unknown
+    public var osType: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info.OSType = .unknown
 
     public var hostname: String = String()
 
@@ -243,6 +243,7 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: 
       case mac // = 3
       case android // = 4
       case ios // = 5
+      case chromeos // = 6
       case UNRECOGNIZED(Int)
 
       public init() {
@@ -257,6 +258,7 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: 
         case 3: self = .mac
         case 4: self = .android
         case 5: self = .ios
+        case 6: self = .chromeos
         default: self = .UNRECOGNIZED(rawValue)
         }
       }
@@ -269,18 +271,20 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: 
         case .mac: return 3
         case .android: return 4
         case .ios: return 5
+        case .chromeos: return 6
         case .UNRECOGNIZED(let i): return i
         }
       }
 
       // The compiler won't synthesize support with the UNRECOGNIZED case.
-      public static let allCases: [Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info.OSType] = [
+      public static let allCases: [Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info.OSType] = [
         .unknown,
         .linux,
         .windows,
         .mac,
         .android,
         .ios,
+        .chromeos,
       ]
 
     }
@@ -290,7 +294,38 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: 
 
   public init() {}
 
-  fileprivate var _info: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info? = nil
+  fileprivate var _info: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info? = nil
+}
+
+public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var info: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info {
+    get {_info ?? Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info()}
+    set {_info = newValue}
+  }
+  /// Returns true if `info` has been explicitly set.
+  public var hasInfo: Bool {self._info != nil}
+  /// Clears the value of `info`. Subsequent reads from it will return its default value.
+  public mutating func clearInfo() {self._info = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _info: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info? = nil
 }
 
 public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse: Sendable {
@@ -300,71 +335,7 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse:
 
   public var uid: String = String()
 
-  public var requests: [Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request] = []
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public nonisolated struct Request: Sendable {
-    // SwiftProtobuf.Message conformance is added in an extension below. See the
-    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-    // methods supported on all messages.
-
-    public var uid: String = String()
-
-    public var type: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.OneOf_Type? = nil
-
-    public var command: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.Command {
-      get {
-        if case .command(let v)? = type {return v}
-        return Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.Command()
-      }
-      set {type = .command(newValue)}
-    }
-
-    public var file: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.File {
-      get {
-        if case .file(let v)? = type {return v}
-        return Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.File()
-      }
-      set {type = .file(newValue)}
-    }
-
-    public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-    public nonisolated enum OneOf_Type: Equatable, Sendable {
-      case command(Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.Command)
-      case file(Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.File)
-
-    }
-
-    public nonisolated struct Command: Sendable {
-      // SwiftProtobuf.Message conformance is added in an extension below. See the
-      // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-      // methods supported on all messages.
-
-      public var command: String = String()
-
-      public var args: [String] = []
-
-      public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-      public init() {}
-    }
-
-    public nonisolated struct File: Sendable {
-      // SwiftProtobuf.Message conformance is added in an extension below. See the
-      // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-      // methods supported on all messages.
-
-      public var path: String = String()
-
-      public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-      public init() {}
-    }
-
-    public init() {}
-  }
 
   public init() {}
 }
@@ -376,69 +347,7 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest:
 
   public var uid: String = String()
 
-  public var responses: [Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response] = []
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public nonisolated struct Response: Sendable {
-    // SwiftProtobuf.Message conformance is added in an extension below. See the
-    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-    // methods supported on all messages.
-
-    public var uid: String = String()
-
-    public var type: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.OneOf_Type? = nil
-
-    public var command: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.Command {
-      get {
-        if case .command(let v)? = type {return v}
-        return Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.Command()
-      }
-      set {type = .command(newValue)}
-    }
-
-    public var file: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.File {
-      get {
-        if case .file(let v)? = type {return v}
-        return Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.File()
-      }
-      set {type = .file(newValue)}
-    }
-
-    public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-    public nonisolated enum OneOf_Type: Equatable, Sendable {
-      case command(Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.Command)
-      case file(Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.File)
-
-    }
-
-    public nonisolated struct Command: Sendable {
-      // SwiftProtobuf.Message conformance is added in an extension below. See the
-      // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-      // methods supported on all messages.
-
-      public var output: Data = Data()
-
-      public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-      public init() {}
-    }
-
-    public nonisolated struct File: Sendable {
-      // SwiftProtobuf.Message conformance is added in an extension below. See the
-      // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-      // methods supported on all messages.
-
-      public var output: Data = Data()
-
-      public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-      public init() {}
-    }
-
-    public init() {}
-  }
 
   public init() {}
 }
@@ -1417,6 +1326,8 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_RunDeviceProbeBeginResponse:
   public init() {}
 }
 
+/// DeviceProbe is one bounded collection operation. Its oneof selects the
+/// operation; the client returns exactly one result even when collection fails.
 public nonisolated struct Octelium_Api_Main_Auth_V1_DeviceProbe: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1452,12 +1363,21 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_DeviceProbe: Sendable {
     set {type = .readRegistry(newValue)}
   }
 
+  public var platformIdentifier: Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier {
+    get {
+      if case .platformIdentifier(let v)? = type {return v}
+      return Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier()
+    }
+    set {type = .platformIdentifier(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Type: Equatable, Sendable {
     case runCommand(Octelium_Api_Main_Auth_V1_DeviceProbe.RunCommand)
     case readFile(Octelium_Api_Main_Auth_V1_DeviceProbe.ReadFile)
     case readRegistry(Octelium_Api_Main_Auth_V1_DeviceProbe.ReadRegistry)
+    case platformIdentifier(Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier)
 
   }
 
@@ -1507,6 +1427,64 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_DeviceProbe: Sendable {
     public init() {}
   }
 
+  public nonisolated struct PlatformIdentifier: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var kind: Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier.Kind = .unknown
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public nonisolated enum Kind: SwiftProtobuf.Enum, Swift.CaseIterable {
+      public typealias RawValue = Int
+      case unknown // = 0
+      case hardwareSerial // = 1
+      case hardwareUuid // = 2
+      case osInstallationID // = 3
+      case macAddress // = 4
+      case UNRECOGNIZED(Int)
+
+      public init() {
+        self = .unknown
+      }
+
+      public init?(rawValue: Int) {
+        switch rawValue {
+        case 0: self = .unknown
+        case 1: self = .hardwareSerial
+        case 2: self = .hardwareUuid
+        case 3: self = .osInstallationID
+        case 4: self = .macAddress
+        default: self = .UNRECOGNIZED(rawValue)
+        }
+      }
+
+      public var rawValue: Int {
+        switch self {
+        case .unknown: return 0
+        case .hardwareSerial: return 1
+        case .hardwareUuid: return 2
+        case .osInstallationID: return 3
+        case .macAddress: return 4
+        case .UNRECOGNIZED(let i): return i
+        }
+      }
+
+      // The compiler won't synthesize support with the UNRECOGNIZED case.
+      public static let allCases: [Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier.Kind] = [
+        .unknown,
+        .hardwareSerial,
+        .hardwareUuid,
+        .osInstallationID,
+        .macAddress,
+      ]
+
+    }
+
+    public init() {}
+  }
+
   public init() {}
 }
 
@@ -1517,35 +1495,123 @@ public nonisolated struct Octelium_Api_Main_Auth_V1_DeviceProbeResult: Sendable 
 
   public var probeID: String = String()
 
-  public var type: Octelium_Api_Main_Auth_V1_DeviceProbeResult.OneOf_Type? = nil
+  public var status: Octelium_Api_Main_Auth_V1_DeviceProbeResult.Status = .unknown
 
-  public var output: Data {
-    get {
-      if case .output(let v)? = type {return v}
-      return Data()
-    }
-    set {type = .output(newValue)}
-  }
+  public var value: Octelium_Api_Main_Auth_V1_DeviceProbeResult.OneOf_Value? = nil
 
-  public var error: String {
+  public var text: String {
     get {
-      if case .error(let v)? = type {return v}
+      if case .text(let v)? = value {return v}
       return String()
     }
-    set {type = .error(newValue)}
+    set {value = .text(newValue)}
   }
+
+  public var data: Data {
+    get {
+      if case .data(let v)? = value {return v}
+      return Data()
+    }
+    set {value = .data(newValue)}
+  }
+
+  public var list: Octelium_Api_Main_Auth_V1_DeviceProbeResult.List {
+    get {
+      if case .list(let v)? = value {return v}
+      return Octelium_Api_Main_Auth_V1_DeviceProbeResult.List()
+    }
+    set {value = .list(newValue)}
+  }
+
+  public var isTruncated: Bool = false
+
+  public var exitCode: Int32 = 0
+
+  public var detail: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
-  public nonisolated enum OneOf_Type: Equatable, Sendable {
-    case output(Data)
-    case error(String)
+  public nonisolated enum OneOf_Value: Equatable, Sendable {
+    case text(String)
+    case data(Data)
+    case list(Octelium_Api_Main_Auth_V1_DeviceProbeResult.List)
 
+  }
+
+  public nonisolated enum Status: SwiftProtobuf.Enum, Swift.CaseIterable {
+    public typealias RawValue = Int
+    case unknown // = 0
+    case ok // = 1
+    case notFound // = 2
+    case unsupported // = 3
+    case permissionRequired // = 4
+    case timeout // = 5
+    case failed // = 6
+    case UNRECOGNIZED(Int)
+
+    public init() {
+      self = .unknown
+    }
+
+    public init?(rawValue: Int) {
+      switch rawValue {
+      case 0: self = .unknown
+      case 1: self = .ok
+      case 2: self = .notFound
+      case 3: self = .unsupported
+      case 4: self = .permissionRequired
+      case 5: self = .timeout
+      case 6: self = .failed
+      default: self = .UNRECOGNIZED(rawValue)
+      }
+    }
+
+    public var rawValue: Int {
+      switch self {
+      case .unknown: return 0
+      case .ok: return 1
+      case .notFound: return 2
+      case .unsupported: return 3
+      case .permissionRequired: return 4
+      case .timeout: return 5
+      case .failed: return 6
+      case .UNRECOGNIZED(let i): return i
+      }
+    }
+
+    // The compiler won't synthesize support with the UNRECOGNIZED case.
+    public static let allCases: [Octelium_Api_Main_Auth_V1_DeviceProbeResult.Status] = [
+      .unknown,
+      .ok,
+      .notFound,
+      .unsupported,
+      .permissionRequired,
+      .timeout,
+      .failed,
+    ]
+
+  }
+
+  public nonisolated struct List: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var items: [String] = []
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
   }
 
   public init() {}
 }
 
+/// RunDeviceProbeFinishRequest submits a result for every issued probe. Unknown
+/// or duplicate probe IDs and incomplete submissions are rejected. The Cluster
+/// enforces attempt expiry using its own clock and validates result sizes.
+/// A provider adapter determines whether the evidence is sufficient for linking;
+/// a collection failure is reported as a result rather than omitted.
 public nonisolated struct Octelium_Api_Main_Auth_V1_RunDeviceProbeFinishRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1750,8 +1816,8 @@ nonisolated extension Octelium_Api_Main_Auth_V1_LogoutResponse: SwiftProtobuf.Me
   }
 }
 
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceBeginRequest"
+nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceRequest"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}info\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
@@ -1777,15 +1843,15 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: Swif
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest) -> Bool {
+  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest) -> Bool {
     if lhs._info != rhs._info {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
 }
 
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.protoMessageName + ".Info"
+nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.protoMessageName + ".Info"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}osType\0\u{1}hostname\0\u{1}id\0\u{1}serialNumber\0\u{1}macAddresses\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
@@ -1823,7 +1889,7 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info:
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info) -> Bool {
+  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info) -> Bool {
     if lhs.osType != rhs.osType {return false}
     if lhs.hostname != rhs.hostname {return false}
     if lhs.id != rhs.id {return false}
@@ -1834,48 +1900,32 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info:
   }
 }
 
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest.Info.OSType: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0OS_TYPE_UNKNOWN\0\u{1}LINUX\0\u{1}WINDOWS\0\u{1}MAC\0\u{1}ANDROID\0\u{1}IOS\0")
+nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceRequest.Info.OSType: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0OS_TYPE_UNKNOWN\0\u{1}LINUX\0\u{1}WINDOWS\0\u{1}MAC\0\u{1}ANDROID\0\u{1}IOS\0\u{1}CHROMEOS\0")
 }
 
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceBeginResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}uid\0\u{1}requests\0")
+nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.uid) }()
-      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.requests) }()
-      default: break
-      }
-    }
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.uid.isEmpty {
-      try visitor.visitSingularStringField(value: self.uid, fieldNumber: 1)
-    }
-    if !self.requests.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.requests, fieldNumber: 2)
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse) -> Bool {
-    if lhs.uid != rhs.uid {return false}
-    if lhs.requests != rhs.requests {return false}
+  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceResponse, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceResponse) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
 }
 
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.protoMessageName + ".Request"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}uid\0\u{1}command\0\u{1}file\0")
+nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceBeginRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}info\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1883,33 +1933,7 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Requ
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.uid) }()
-      case 2: try {
-        var v: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.Command?
-        var hadOneofValue = false
-        if let current = self.type {
-          hadOneofValue = true
-          if case .command(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.type = .command(v)
-        }
-      }()
-      case 3: try {
-        var v: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.File?
-        var hadOneofValue = false
-        if let current = self.type {
-          hadOneofValue = true
-          if case .file(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.type = .file(v)
-        }
-      }()
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._info) }()
       default: break
       }
     }
@@ -1920,91 +1944,44 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Requ
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._info {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginRequest) -> Bool {
+    if lhs._info != rhs._info {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceBeginResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}uid\0\u{b}requests\0\u{c}\u{2}\u{1}")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.uid) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
     if !self.uid.isEmpty {
       try visitor.visitSingularStringField(value: self.uid, fieldNumber: 1)
     }
-    switch self.type {
-    case .command?: try {
-      guard case .command(let v)? = self.type else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
-    }()
-    case .file?: try {
-      guard case .file(let v)? = self.type else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    }()
-    case nil: break
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request) -> Bool {
+  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse) -> Bool {
     if lhs.uid != rhs.uid {return false}
-    if lhs.type != rhs.type {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.Command: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.protoMessageName + ".Command"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}command\0\u{1}args\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.command) }()
-      case 2: try { try decoder.decodeRepeatedStringField(value: &self.args) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.command.isEmpty {
-      try visitor.visitSingularStringField(value: self.command, fieldNumber: 1)
-    }
-    if !self.args.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.args, fieldNumber: 2)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.Command, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.Command) -> Bool {
-    if lhs.command != rhs.command {return false}
-    if lhs.args != rhs.args {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.File: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.protoMessageName + ".File"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}path\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.path) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.path.isEmpty {
-      try visitor.visitSingularStringField(value: self.path, fieldNumber: 1)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.File, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Request.File) -> Bool {
-    if lhs.path != rhs.path {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2012,7 +1989,7 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceBeginResponse.Requ
 
 nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceFinishRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}uid\0\u{1}responses\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}uid\0\u{b}responses\0\u{c}\u{2}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2021,7 +1998,6 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest: Swi
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.uid) }()
-      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.responses) }()
       default: break
       }
     }
@@ -2030,148 +2006,12 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest: Swi
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
     if !self.uid.isEmpty {
       try visitor.visitSingularStringField(value: self.uid, fieldNumber: 1)
-    }
-    if !self.responses.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.responses, fieldNumber: 2)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest) -> Bool {
     if lhs.uid != rhs.uid {return false}
-    if lhs.responses != rhs.responses {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.protoMessageName + ".Response"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}uid\0\u{1}command\0\u{1}file\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.uid) }()
-      case 2: try {
-        var v: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.Command?
-        var hadOneofValue = false
-        if let current = self.type {
-          hadOneofValue = true
-          if case .command(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.type = .command(v)
-        }
-      }()
-      case 3: try {
-        var v: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.File?
-        var hadOneofValue = false
-        if let current = self.type {
-          hadOneofValue = true
-          if case .file(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.type = .file(v)
-        }
-      }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.uid.isEmpty {
-      try visitor.visitSingularStringField(value: self.uid, fieldNumber: 1)
-    }
-    switch self.type {
-    case .command?: try {
-      guard case .command(let v)? = self.type else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
-    }()
-    case .file?: try {
-      guard case .file(let v)? = self.type else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    }()
-    case nil: break
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response) -> Bool {
-    if lhs.uid != rhs.uid {return false}
-    if lhs.type != rhs.type {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.Command: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.protoMessageName + ".Command"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}output\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularBytesField(value: &self.output) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.output.isEmpty {
-      try visitor.visitSingularBytesField(value: self.output, fieldNumber: 1)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.Command, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.Command) -> Bool {
-    if lhs.output != rhs.output {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.File: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.protoMessageName + ".File"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}output\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularBytesField(value: &self.output) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.output.isEmpty {
-      try visitor.visitSingularBytesField(value: self.output, fieldNumber: 1)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.File, rhs: Octelium_Api_Main_Auth_V1_RegisterDeviceFinishRequest.Response.File) -> Bool {
-    if lhs.output != rhs.output {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3847,7 +3687,7 @@ nonisolated extension Octelium_Api_Main_Auth_V1_RunDeviceProbeBeginResponse: Swi
 
 nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbe: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DeviceProbe"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}probeID\0\u{1}requireElevation\0\u{1}runCommand\0\u{1}readFile\0\u{1}readRegistry\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}probeID\0\u{1}requireElevation\0\u{1}runCommand\0\u{1}readFile\0\u{1}readRegistry\0\u{1}platformIdentifier\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3896,6 +3736,19 @@ nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbe: SwiftProtobuf.Messa
           self.type = .readRegistry(v)
         }
       }()
+      case 6: try {
+        var v: Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier?
+        var hadOneofValue = false
+        if let current = self.type {
+          hadOneofValue = true
+          if case .platformIdentifier(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.type = .platformIdentifier(v)
+        }
+      }()
       default: break
       }
     }
@@ -3924,6 +3777,10 @@ nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbe: SwiftProtobuf.Messa
     case .readRegistry?: try {
       guard case .readRegistry(let v)? = self.type else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    }()
+    case .platformIdentifier?: try {
+      guard case .platformIdentifier(let v)? = self.type else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
     }()
     case nil: break
     }
@@ -4054,9 +3911,43 @@ nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbe.ReadRegistry: SwiftP
   }
 }
 
+nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_DeviceProbe.protoMessageName + ".PlatformIdentifier"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.kind != .unknown {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier, rhs: Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier) -> Bool {
+    if lhs.kind != rhs.kind {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbe.PlatformIdentifier.Kind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0KIND_UNKNOWN\0\u{1}HARDWARE_SERIAL\0\u{1}HARDWARE_UUID\0\u{1}OS_INSTALLATION_ID\0\u{1}MAC_ADDRESS\0")
+}
+
 nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbeResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DeviceProbeResult"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}probeID\0\u{1}output\0\u{1}error\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}probeID\0\u{1}status\0\u{1}text\0\u{1}data\0\u{1}list\0\u{1}isTruncated\0\u{1}exitCode\0\u{1}detail\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4065,22 +3956,39 @@ nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbeResult: SwiftProtobuf
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.probeID) }()
-      case 2: try {
-        var v: Data?
-        try decoder.decodeSingularBytesField(value: &v)
-        if let v = v {
-          if self.type != nil {try decoder.handleConflictingOneOf()}
-          self.type = .output(v)
-        }
-      }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.status) }()
       case 3: try {
         var v: String?
         try decoder.decodeSingularStringField(value: &v)
         if let v = v {
-          if self.type != nil {try decoder.handleConflictingOneOf()}
-          self.type = .error(v)
+          if self.value != nil {try decoder.handleConflictingOneOf()}
+          self.value = .text(v)
         }
       }()
+      case 4: try {
+        var v: Data?
+        try decoder.decodeSingularBytesField(value: &v)
+        if let v = v {
+          if self.value != nil {try decoder.handleConflictingOneOf()}
+          self.value = .data(v)
+        }
+      }()
+      case 5: try {
+        var v: Octelium_Api_Main_Auth_V1_DeviceProbeResult.List?
+        var hadOneofValue = false
+        if let current = self.value {
+          hadOneofValue = true
+          if case .list(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.value = .list(v)
+        }
+      }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.isTruncated) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self.exitCode) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.detail) }()
       default: break
       }
     }
@@ -4094,23 +4002,77 @@ nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbeResult: SwiftProtobuf
     if !self.probeID.isEmpty {
       try visitor.visitSingularStringField(value: self.probeID, fieldNumber: 1)
     }
-    switch self.type {
-    case .output?: try {
-      guard case .output(let v)? = self.type else { preconditionFailure() }
-      try visitor.visitSingularBytesField(value: v, fieldNumber: 2)
-    }()
-    case .error?: try {
-      guard case .error(let v)? = self.type else { preconditionFailure() }
+    if self.status != .unknown {
+      try visitor.visitSingularEnumField(value: self.status, fieldNumber: 2)
+    }
+    switch self.value {
+    case .text?: try {
+      guard case .text(let v)? = self.value else { preconditionFailure() }
       try visitor.visitSingularStringField(value: v, fieldNumber: 3)
     }()
+    case .data?: try {
+      guard case .data(let v)? = self.value else { preconditionFailure() }
+      try visitor.visitSingularBytesField(value: v, fieldNumber: 4)
+    }()
+    case .list?: try {
+      guard case .list(let v)? = self.value else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    }()
     case nil: break
+    }
+    if self.isTruncated != false {
+      try visitor.visitSingularBoolField(value: self.isTruncated, fieldNumber: 6)
+    }
+    if self.exitCode != 0 {
+      try visitor.visitSingularInt32Field(value: self.exitCode, fieldNumber: 7)
+    }
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 8)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Octelium_Api_Main_Auth_V1_DeviceProbeResult, rhs: Octelium_Api_Main_Auth_V1_DeviceProbeResult) -> Bool {
     if lhs.probeID != rhs.probeID {return false}
-    if lhs.type != rhs.type {return false}
+    if lhs.status != rhs.status {return false}
+    if lhs.value != rhs.value {return false}
+    if lhs.isTruncated != rhs.isTruncated {return false}
+    if lhs.exitCode != rhs.exitCode {return false}
+    if lhs.detail != rhs.detail {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbeResult.Status: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STATUS_UNKNOWN\0\u{1}OK\0\u{1}NOT_FOUND\0\u{1}UNSUPPORTED\0\u{1}PERMISSION_REQUIRED\0\u{1}TIMEOUT\0\u{1}FAILED\0")
+}
+
+nonisolated extension Octelium_Api_Main_Auth_V1_DeviceProbeResult.List: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Octelium_Api_Main_Auth_V1_DeviceProbeResult.protoMessageName + ".List"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}items\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.items) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.items.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.items, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Octelium_Api_Main_Auth_V1_DeviceProbeResult.List, rhs: Octelium_Api_Main_Auth_V1_DeviceProbeResult.List) -> Bool {
+    if lhs.items != rhs.items {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

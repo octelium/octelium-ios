@@ -1078,6 +1078,8 @@ public nonisolated struct Octelium_Api_Client_Daemon_V1_GetAPICredentialRequest:
 
   public var domain: String = String()
 
+  public var renew: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2670,7 +2672,7 @@ nonisolated extension Octelium_Api_Client_Daemon_V1_CancelOperationRequest: Swif
 
 nonisolated extension Octelium_Api_Client_Daemon_V1_GetAPICredentialRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetAPICredentialRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}domain\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}domain\0\u{1}renew\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2679,6 +2681,7 @@ nonisolated extension Octelium_Api_Client_Daemon_V1_GetAPICredentialRequest: Swi
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.domain) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.renew) }()
       default: break
       }
     }
@@ -2688,11 +2691,15 @@ nonisolated extension Octelium_Api_Client_Daemon_V1_GetAPICredentialRequest: Swi
     if !self.domain.isEmpty {
       try visitor.visitSingularStringField(value: self.domain, fieldNumber: 1)
     }
+    if self.renew != false {
+      try visitor.visitSingularBoolField(value: self.renew, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Octelium_Api_Client_Daemon_V1_GetAPICredentialRequest, rhs: Octelium_Api_Client_Daemon_V1_GetAPICredentialRequest) -> Bool {
     if lhs.domain != rhs.domain {return false}
+    if lhs.renew != rhs.renew {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

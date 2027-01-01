@@ -24,6 +24,8 @@ public protocol ClusterChannel: Sendable {
 
     func logout(refreshToken: String, timeout: Duration) async throws
 
+    func registerDevice(_ req: Authv1.RegisterDeviceRequest, refreshToken: String, timeout: Duration) async throws
+
     func registerDeviceBegin(
         _ req: Authv1.RegisterDeviceBeginRequest,
         refreshToken: String,
@@ -93,6 +95,20 @@ public final class GRPCClusterChannel<Transport: ClientTransport>: ClusterChanne
         _ = try await call {
             try await auth.logout(
                 Authv1.LogoutRequest(),
+                metadata: getRefreshTokenMetadata(refreshToken),
+                options: getCallOptions(timeout)
+            )
+        }
+    }
+
+    public func registerDevice(
+        _ req: Authv1.RegisterDeviceRequest,
+        refreshToken: String,
+        timeout: Duration
+    ) async throws {
+        _ = try await call {
+            try await auth.registerDevice(
+                req,
                 metadata: getRefreshTokenMetadata(refreshToken),
                 options: getCallOptions(timeout)
             )

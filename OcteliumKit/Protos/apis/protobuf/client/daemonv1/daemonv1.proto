@@ -586,6 +586,8 @@ message CancelOperationRequest {
 
 message GetAPICredentialRequest {
   string domain = 1;
+
+  bool renew = 2;
 }
 
 message GetAPICredentialResponse {

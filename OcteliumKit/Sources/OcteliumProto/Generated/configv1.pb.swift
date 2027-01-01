@@ -334,6 +334,15 @@ public nonisolated struct Octelium_Api_Client_Config_V1_Connection: Sendable {
 
       public var proxyMode: Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.ProxyMode = .none
 
+      public var ssh: Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.SSH {
+        get {_ssh ?? Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.SSH()}
+        set {_ssh = newValue}
+      }
+      /// Returns true if `ssh` has been explicitly set.
+      public var hasSsh: Bool {self._ssh != nil}
+      /// Clears the value of `ssh`. Subsequent reads from it will return its default value.
+      public mutating func clearSsh() {self._ssh = nil}
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public nonisolated enum ProxyMode: SwiftProtobuf.Enum, Swift.CaseIterable {
@@ -378,7 +387,21 @@ public nonisolated struct Octelium_Api_Client_Config_V1_Connection: Sendable {
 
       }
 
+      public nonisolated struct SSH: Sendable {
+        // SwiftProtobuf.Message conformance is added in an extension below. See the
+        // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+        // methods supported on all messages.
+
+        public var trustUsers: [String] = []
+
+        public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+        public init() {}
+      }
+
       public init() {}
+
+      fileprivate var _ssh: Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.SSH? = nil
     }
 
     public nonisolated struct Linux: Sendable {
@@ -1400,7 +1423,7 @@ nonisolated extension Octelium_Api_Client_Config_V1_Connection.Preferences.Conne
 
 nonisolated extension Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Octelium_Api_Client_Config_V1_Connection.Preferences.protoMessageName + ".ServeOpts"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}isEnabled\0\u{1}proxyMode\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}isEnabled\0\u{1}proxyMode\0\u{1}ssh\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1410,24 +1433,33 @@ nonisolated extension Octelium_Api_Client_Config_V1_Connection.Preferences.Serve
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularBoolField(value: &self.isEnabled) }()
       case 2: try { try decoder.decodeSingularEnumField(value: &self.proxyMode) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._ssh) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.isEnabled != false {
       try visitor.visitSingularBoolField(value: self.isEnabled, fieldNumber: 1)
     }
     if self.proxyMode != .none {
       try visitor.visitSingularEnumField(value: self.proxyMode, fieldNumber: 2)
     }
+    try { if let v = self._ssh {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts, rhs: Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts) -> Bool {
     if lhs.isEnabled != rhs.isEnabled {return false}
     if lhs.proxyMode != rhs.proxyMode {return false}
+    if lhs._ssh != rhs._ssh {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1435,6 +1467,36 @@ nonisolated extension Octelium_Api_Client_Config_V1_Connection.Preferences.Serve
 
 nonisolated extension Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.ProxyMode: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0NONE\0\u{1}USERSPACE\0\u{1}ENVOY_EMBEDDED\0\u{1}ENVOY\0")
+}
+
+nonisolated extension Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.SSH: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.protoMessageName + ".SSH"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}trustUsers\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.trustUsers) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.trustUsers.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.trustUsers, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.SSH, rhs: Octelium_Api_Client_Config_V1_Connection.Preferences.ServeOpts.SSH) -> Bool {
+    if lhs.trustUsers != rhs.trustUsers {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
 }
 
 nonisolated extension Octelium_Api_Client_Config_V1_Connection.Preferences.Linux: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
