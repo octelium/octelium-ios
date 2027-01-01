@@ -27,7 +27,7 @@ final class Connector: Sendable {
     private let domain: String
     private let opts: ConnectOptions
     private let channel: @Sendable () throws -> any ClusterChannel
-    private let credentials: @Sendable () async throws -> String
+    private let credentials: @Sendable (String?) async throws -> String
     private let tunnels: TunnelFactory
     private let host: any TunnelHost
     private let network: NetworkWatcher
@@ -40,7 +40,7 @@ final class Connector: Sendable {
         domain: String,
         opts: ConnectOptions,
         channel: @escaping @Sendable () throws -> any ClusterChannel,
-        credentials: @escaping @Sendable () async throws -> String,
+        credentials: @escaping @Sendable (String?) async throws -> String,
         tunnels: @escaping TunnelFactory,
         host: any TunnelHost,
         network: NetworkWatcher,
@@ -91,9 +91,18 @@ final class Connector: Sendable {
         var opts = self.opts
         var isConnected = false
         var attempt = 0
+        var rejectedToken: String?
 
         while true {
-            let ret = await tryConnect(opts, tunnel, handler, wasConnected: isConnected)
+            var token: String?
+            let ret: TryConnectResult
+            do {
+                let accessToken = try await credentials(rejectedToken)
+                token = accessToken
+                ret = try await tryConnect(accessToken, opts, tunnel, handler, wasConnected: isConnected)
+            } catch {
+                ret = TryConnectResult(err: error, needsReconnect: needsReconnect(error))
+            }
             try Task.checkCancellation()
 
             if opts.hasL3ModeFallback, let err = ret.err, getStatusCode(err) == .invalidArgument {
@@ -113,8 +122,17 @@ final class Connector: Sendable {
             if ret.isConnected {
                 isConnected = true
                 attempt = 0
+                rejectedToken = nil
             }
 
+            if let token, rejectedToken == nil, isUnauthenticated(ret.err) {
+                logger.debug("Renewing the access token rejected by the Cluster of the domain \(domain)")
+                rejectedToken = token
+                onEvent(isConnected ? .reconnecting(nil, nil) : .connecting(nil))
+                continue
+            }
+
+            rejectedToken = nil
             onEvent(isConnected ? .reconnecting(ret.err, nil) : .connecting(ret.err))
 
             if let err = ret.err {
@@ -128,26 +146,6 @@ final class Connector: Sendable {
     }
 
     private func tryConnect(
-        _ opts: ConnectOptions,
-        _ tunnel: any Tunnel,
-        _ handler: Handler,
-        wasConnected: Bool
-    ) async -> TryConnectResult {
-        let token: String
-        do {
-            token = try await credentials()
-        } catch {
-            return TryConnectResult(err: error, needsReconnect: needsReconnect(error))
-        }
-
-        do {
-            return try await doTryConnect(token, opts, tunnel, handler, wasConnected: wasConnected)
-        } catch {
-            return TryConnectResult(err: error, needsReconnect: needsReconnect(error))
-        }
-    }
-
-    private func doTryConnect(
         _ token: String,
         _ opts: ConnectOptions,
         _ tunnel: any Tunnel,
@@ -313,6 +311,7 @@ final class Connector: Sendable {
                     state = next
                 } catch {
                     logger.error("Could not handle the state: \(getErrorMessage(error))")
+                    return TryConnectResult(err: error, needsReconnect: true, isConnected: isConnected)
                 }
             }
         }
@@ -349,14 +348,14 @@ private final class Handler: TunnelHandler {
     private let domain: String
     private let host: any TunnelHost
     private let platform: PlatformRequestHandler
-    private let credentials: @Sendable () async throws -> String
+    private let credentials: @Sendable (String?) async throws -> String
     private let logger: LogWriter
     private let state = Mutex(State())
 
     init(
         domain: String,
         host: any TunnelHost,
-        credentials: @escaping @Sendable () async throws -> String,
+        credentials: @escaping @Sendable (String?) async throws -> String,
         logger: LogWriter
     ) {
         self.domain = domain
@@ -464,7 +463,7 @@ private final class Handler: TunnelHandler {
 
     private func getAccessTokenResponse() async -> TunnelResponse {
         do {
-            let token = try await credentials()
+            let token = try await credentials(nil)
             return .getAccessToken(token)
         } catch {
             let code: TunnelError.Code = if error is AuthenticationRequiredError {
@@ -503,6 +502,14 @@ private func shouldSkipResponse(_ msg: Userv1.ConnectResponse, _ initAt: Date?) 
     }
 
     return msg.createdAt.date < initAt
+}
+
+private func isUnauthenticated(_ err: (any Error)?) -> Bool {
+    guard let err else {
+        return false
+    }
+
+    return getStatusCode((err as? ConnectionClosedError)?.cause ?? err) == .unauthenticated
 }
 
 private func needsReconnect(_ err: any Error) -> Bool {

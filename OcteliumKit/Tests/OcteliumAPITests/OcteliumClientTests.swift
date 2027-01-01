@@ -511,6 +511,62 @@ final class OcteliumClientTests: XCTestCase {
         await c.close()
     }
 
+    func testRejectedConfig() async throws {
+        let c = try getClient()
+        try await authenticate(c)
+        try await connect(c)
+
+        let tunnel = try XCTUnwrap(tunnels.last)
+        tunnel.setConfigError(TunnelError(.invalidArgument, "Invalid DNS server"))
+
+        var arg = Userv1.ConnectResponse.UpdateDNS()
+        arg.dns.servers = ["invalid"]
+        cluster.send(getResponse(.updateDns(arg), createdAt: nil))
+
+        try await awaitCondition { self.cluster.sessionCount == 2 && tunnel.configs.count == 2 }
+        let st = try await awaitDomain { $0.connection.state == .connected && !$0.hasLastError }
+        XCTAssertEqual(["fdee:1::53"], st.connection.dns.servers)
+        XCTAssertEqual(1, tunnels.all.count)
+
+        await c.close()
+    }
+
+    func testConnectRejectedAccessToken() async throws {
+        let c = try getClient()
+        try await authenticate(c)
+        cluster.clearAccessTokens()
+
+        let st = try await connect(c)
+        XCTAssertEqual(.authenticated, st.authentication.state)
+        XCTAssertFalse(st.hasLastError)
+        XCTAssertEqual(2, cluster.getCalls("Connect").count)
+        XCTAssertEqual(1, cluster.getCalls("AuthenticateWithRefreshToken").count)
+
+        cluster.closeSession(RPCError(code: .unauthenticated, message: "Octelium: Unauthenticated"))
+        try await awaitCondition { self.cluster.sessionCount == 2 }
+        let ret = try await awaitDomain { $0.connection.state == .connected }
+        XCTAssertFalse(ret.hasLastError)
+        XCTAssertEqual(2, cluster.getCalls("AuthenticateWithRefreshToken").count)
+
+        await c.close()
+    }
+
+    func testConnectRejectedSession() async throws {
+        let c = try getClient()
+        try await authenticate(c)
+        cluster.clearAccessTokens()
+        cluster.clearRefreshTokens()
+
+        _ = try await c.connect("example.com")
+        let st = try await awaitDomain { $0.lastOperation.state == .failed }
+        XCTAssertEqual(.disconnected, st.connection.state)
+        XCTAssertEqual(.loggedOut, st.authentication.state)
+        XCTAssertEqual(.authenticationRequired, st.lastError.code)
+        XCTAssertEqual(1, cluster.getCalls("AuthenticateWithRefreshToken").count)
+
+        await c.close()
+    }
+
     func testReconnect() async throws {
         let c = try getClient()
         try await authenticate(c)

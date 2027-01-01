@@ -68,21 +68,9 @@ public func reduceConnectionState(
     case .state(let arg):
         return arg
     case .addGateway(let arg):
-        var ret = state
-        if let idx = ret.gateways.firstIndex(where: { $0.id == arg.gateway.id }) {
-            ret.gateways[idx] = arg.gateway
-        } else {
-            ret.gateways.append(arg.gateway)
-        }
-        return ret
+        return setGateway(state, arg.gateway)
     case .updateGateway(let arg):
-        guard let idx = state.gateways.firstIndex(where: { $0.id == arg.gateway.id }) else {
-            return nil
-        }
-
-        var ret = state
-        ret.gateways[idx] = arg.gateway
-        return ret
+        return setGateway(state, arg.gateway)
     case .deleteGateway(let arg):
         guard let idx = state.gateways.firstIndex(where: { $0.id == arg.id }) else {
             return nil
@@ -102,4 +90,14 @@ public func reduceConnectionState(
     default:
         return nil
     }
+}
+
+private func setGateway(_ state: Userv1.ConnectionState, _ gw: Userv1.Gateway) -> Userv1.ConnectionState {
+    var ret = state
+    if let idx = ret.gateways.firstIndex(where: { $0.id == gw.id }) {
+        ret.gateways[idx] = gw
+    } else {
+        ret.gateways.append(gw)
+    }
+    return ret
 }

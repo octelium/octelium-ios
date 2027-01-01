@@ -372,7 +372,7 @@ final class DomainController: @unchecked Sendable {
             domain: domain,
             opts: connectOpts,
             channel: { [self] in try c.channels.get(domain) },
-            credentials: { [self] in try await getConnectAccessToken() },
+            credentials: { [self] rejectedToken in try await getConnectAccessToken(rejectedToken) },
             tunnels: tunnels,
             host: host,
             network: c.network,
@@ -759,20 +759,20 @@ final class DomainController: @unchecked Sendable {
         return ret
     }
 
-    private func getConnectAccessToken() async throws -> String {
-        try checkNetwork()
-        return try await getAccessTokenWithTimeout()
+    private func getConnectAccessToken(_ rejectedToken: String?) async throws -> String {
+        try checkNetwork(rejectedToken)
+        return try await getAccessTokenWithTimeout(rejectedToken)
     }
 
-    private func checkNetwork() throws {
-        if !c.network.isAvailable && isRefreshRequired() {
+    private func checkNetwork(_ rejectedToken: String? = nil) throws {
+        if !c.network.isAvailable && (rejectedToken != nil || isRefreshRequired()) {
             throw StatusError(.unavailable, "The network is not available to renew the access token of the domain \(domain)")
         }
     }
 
-    private func getAccessTokenWithTimeout() async throws -> String {
+    private func getAccessTokenWithTimeout(_ rejectedToken: String? = nil) async throws -> String {
         let ret = try await withTimeout(apiCredentialTimeout) { [self] in
-            try await getAccessToken()
+            try await getAccessToken(rejectedToken)
         }
 
         guard let ret else {
@@ -782,9 +782,9 @@ final class DomainController: @unchecked Sendable {
         return ret
     }
 
-    private func getAccessToken() async throws -> String {
+    private func getAccessToken(_ rejectedToken: String? = nil) async throws -> String {
         try await credLock.withLock {
-            try await c.authenticator.getAccessToken(domain)
+            try await c.authenticator.getAccessToken(domain, rejectedToken: rejectedToken)
         }
     }
 

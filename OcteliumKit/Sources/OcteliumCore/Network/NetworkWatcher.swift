@@ -73,6 +73,7 @@ public final class NetworkWatcher: Sendable {
 
     public func waitReconnect(_ attempt: Int) async {
         let backoff = getBackoff(attempt)
+        let initial = current
         let updates = self.updates()
         let (events, cont) = AsyncStream.makeStream(of: NetworkState?.self)
 
@@ -93,21 +94,21 @@ public final class NetworkWatcher: Sendable {
             cont.finish()
         }
 
-        var cur = current
+        var isInitial = true
 
         for await ev in events {
             guard let ev else {
-                if cur.isAvailable {
+                if isAvailable {
                     return
                 }
                 continue
             }
 
-            if ev != cur && ev.isAvailable {
+            if ev.isAvailable && (!isInitial || ev != initial) {
                 return
             }
 
-            cur = ev
+            isInitial = false
         }
     }
 }

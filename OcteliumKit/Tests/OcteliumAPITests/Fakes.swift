@@ -92,6 +92,10 @@ final class FakeCluster: Sendable {
         state.withLock { $0.connectError = arg }
     }
 
+    func clearAccessTokens() {
+        state.withLock { $0.accessTokens.removeAll() }
+    }
+
     func clearRefreshTokens() {
         state.withLock { $0.refreshTokens.removeAll() }
     }
@@ -363,6 +367,7 @@ final class FakeTunnel: Tunnel {
         var nextID: UInt64 = 0
         var tunnelState = TunnelState.idle
         var applied: NetworkConfig?
+        var configErr: TunnelError?
     }
 
     private let handler: any TunnelHandler
@@ -392,8 +397,17 @@ final class FakeTunnel: Tunnel {
         state.withLock { $0.isClosed }
     }
 
+    func setConfigError(_ arg: TunnelError) {
+        state.withLock { $0.configErr = arg }
+    }
+
     func setConfig(_ config: TunnelConfig) throws -> UInt64 {
-        state.withLock { st in
+        try state.withLock { st in
+            if let err = st.configErr {
+                st.configErr = nil
+                throw err
+            }
+
             st.configs.append(config)
 
             if st.tunnelState == .idle || st.tunnelState == .failed {

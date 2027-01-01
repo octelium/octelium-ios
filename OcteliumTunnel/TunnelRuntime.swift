@@ -31,6 +31,11 @@ actor TunnelRuntime {
     }
 
     func start(_ completion: @escaping (Error?) -> Void) async {
+        if isShutdown {
+            completion(getStoppedError())
+            return
+        }
+
         startCompletion = completion
 
         do {
@@ -43,7 +48,7 @@ actor TunnelRuntime {
 
     func stop() async {
         if startCompletion != nil {
-            await finishStart(getTunnelError(.connectionFailed, "The VPN was stopped before the Connection was established"))
+            await finishStart(getStoppedError())
         }
 
         await shutdown()
@@ -145,6 +150,10 @@ actor TunnelRuntime {
         if let ret = try? await client.getStatus() {
             await handleStatus(ret)
         }
+    }
+
+    private func getStoppedError() -> Error {
+        getTunnelError(.connectionFailed, "The VPN was stopped before the Connection was established")
     }
 
     private func getStartError(_ err: Error) -> Error {

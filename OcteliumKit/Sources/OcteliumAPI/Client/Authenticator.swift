@@ -26,12 +26,12 @@ public final class Authenticator: Sendable {
         self.now = now
     }
 
-    public func getAccessToken(_ domain: String) async throws -> String {
+    public func getAccessToken(_ domain: String, rejectedToken: String? = nil) async throws -> String {
         guard let itm = try db.get(domain), hasValidRefreshToken(itm, now: now()) else {
             throw AuthenticationRequiredError()
         }
 
-        if !needsNewAccessToken(itm, now: now()) {
+        if itm.sessionToken.accessToken != rejectedToken && !needsNewAccessToken(itm, now: now()) {
             return itm.sessionToken.accessToken
         }
 

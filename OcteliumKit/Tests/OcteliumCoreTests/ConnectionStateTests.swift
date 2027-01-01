@@ -62,7 +62,7 @@ final class ConnectionStateTests: XCTestCase {
             XCTAssertEqual(2000, ret?.gateways[1].wireguard.port)
 
             arg.gateway = getGateway("gw-3")
-            XCTAssertNil(reduceConnectionState(state, getResponse(.updateGateway(arg))))
+            XCTAssertEqual(["gw-1", "gw-2", "gw-3"], getIDs(reduceConnectionState(state, getResponse(.updateGateway(arg)))))
         }
 
         do {

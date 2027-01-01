@@ -64,6 +64,7 @@ final class NetworkWatcherTests: XCTestCase {
 
             try await Task.sleep(for: .milliseconds(50))
             w.set(NetworkState(isAvailable: false, id: "other"))
+            w.verify()
             try await Task.sleep(for: .milliseconds(50))
 
             w.set(NetworkState(isAvailable: true, id: "100"))
@@ -81,6 +82,18 @@ final class NetworkWatcherTests: XCTestCase {
 
             try await Task.sleep(for: .milliseconds(50))
             w.set(NetworkState(isAvailable: true, id: "101"))
+            await task.value
+        }
+
+        do {
+            let w = NetworkWatcher { _ in .seconds(60) }
+
+            let task = Task {
+                await w.waitReconnect(3)
+            }
+
+            try await Task.sleep(for: .milliseconds(50))
+            w.verify()
             await task.value
         }
     }
