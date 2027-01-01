@@ -65,7 +65,7 @@ extern "C" {
 // value is added. The host passes the version it is built against to
 // octelium_tunnel_new which rejects a different major version and a newer minor
 // version.
-#define OCTELIUM_ABI_VERSION_MAJOR 4
+#define OCTELIUM_ABI_VERSION_MAJOR 6
 #define OCTELIUM_ABI_VERSION_MINOR 0
 #define OCTELIUM_ABI_VERSION ((OCTELIUM_ABI_VERSION_MAJOR << 16) | OCTELIUM_ABI_VERSION_MINOR)
 
@@ -90,8 +90,11 @@ enum {
 	OCTELIUM_PLATFORM_HOST = 0,
 	// NATIVE means that liboctelium creates and configures the OS network
 	// interface by itself including its addresses, routes and DNS. The process
-	// must be privileged (i.e. CAP_NET_ADMIN on Linux and root on macOS). It is
-	// currently only supported on Linux and macOS.
+	// must be privileged (i.e. CAP_NET_ADMIN along with the permission to set the
+	// DNS on Linux, root on macOS and an administrator or LocalSystem on Windows).
+	// On Windows, wintun.dll must be in the directory of the liboctelium library or
+	// in that of the application. It is currently only supported on Linux, macOS
+	// and Windows 10 version 2004 and later.
 	OCTELIUM_PLATFORM_NATIVE = 1,
 };
 
@@ -106,6 +109,20 @@ enum {
 enum {
 	OCTELIUM_TUNNEL_MODE_WIREGUARD = 0,
 	OCTELIUM_TUNNEL_MODE_QUICV0 = 1,
+};
+
+// The implementation of the tunnel interface in the NATIVE platform mode. The
+// values are identical to those of daemonv1.ConnectionOptions.ImplementationMode.
+enum {
+	// DEFAULT uses the WireGuard implementation of the kernel on Linux. It falls
+	// back to TUN if the kernel does not support it.
+	OCTELIUM_IMPLEMENTATION_MODE_DEFAULT = 0,
+	// KERNEL never falls back to TUN. It is only supported for WireGuard on Linux
+	// in the NATIVE platform mode.
+	OCTELIUM_IMPLEMENTATION_MODE_KERNEL = 1,
+	// TUN means that liboctelium itself implements the tunnel on top of a TUN
+	// device.
+	OCTELIUM_IMPLEMENTATION_MODE_TUN = 2,
 };
 
 // The values are identical to those of userv1.ConnectionState.L3Mode.
@@ -141,7 +158,9 @@ enum {
 	OCTELIUM_STATE_CONNECTED = 2,
 	// RECONNECTING means that the tunnel is established but its transport is
 	// currently unavailable (e.g. there is no underlying network or none of
-	// the Gateways is reachable). liboctelium recovers by itself.
+	// the Gateways is reachable) or that the last config could not be
+	// completely applied to the network interface in the NATIVE platform mode.
+	// liboctelium recovers by itself.
 	OCTELIUM_STATE_RECONNECTING = 3,
 	// FAILED means that the tunnel could not be established. The host can
 	// retry via octelium_tunnel_set_config.
@@ -151,9 +170,10 @@ enum {
 enum {
 	OCTELIUM_EVENT_STATE = 1,
 	OCTELIUM_EVENT_LOG = 2,
-	// NETWORK means that the OS network interface has been configured. It is
-	// only sent in the NATIVE platform mode since the host already knows it in
-	// the HOST platform mode.
+	// NETWORK means that the OS network interface has been configured or that it
+	// no longer exists, in which case its network_info is NULL. It is only sent in
+	// the NATIVE platform mode since the host already knows it in the HOST
+	// platform mode.
 	OCTELIUM_EVENT_NETWORK = 3,
 };
 
@@ -233,6 +253,9 @@ typedef struct {
 // Connection.
 typedef struct {
 	uint32_t tunnel_mode;
+	// ImplementationMode is ignored for QUICv0 which always uses TUN. Changing it
+	// replaces the tunnel interface.
+	uint32_t implementation_mode;
 	uint32_t dns_mode;
 	// MTU overrides the MTU of the Connection state. Zero means unset.
 	int32_t mtu;
@@ -341,7 +364,8 @@ typedef struct {
 	// exchanged via read_packets and write_packets and it is required
 	// otherwise. A descriptor that is not a utun interface is supposed to be a
 	// TUN device or a datagram socket that carries the IP packets without any
-	// prefix.
+	// prefix. It is not supported on Windows where the packets can only be
+	// exchanged via read_packets and write_packets.
 	int32_t tun_fd;
 	// AccessToken is the current short-lived Cluster access token of an
 	// OCTELIUM_REQUEST_GET_ACCESS_TOKEN request. Its length is limited to 4093
@@ -354,6 +378,8 @@ typedef struct {
 typedef struct {
 	// DeviceName is the actual name of the interface (e.g. utun4 on macOS).
 	const char *device_name;
+	// ImplementationMode is either KERNEL or TUN.
+	uint32_t implementation_mode;
 	uint32_t mtu;
 	// IsDNSConfigured is unset if the DNS is disabled or if it could not be
 	// configured.
@@ -365,7 +391,8 @@ typedef struct {
 	// State is the current state of the tunnel of an OCTELIUM_EVENT_STATE.
 	uint32_t state;
 	// Error is the code of the last error of an OCTELIUM_EVENT_STATE or
-	// OCTELIUM_OK.
+	// OCTELIUM_OK. It can also be set while the tunnel is connected (e.g. the DNS
+	// could not be configured), in which case liboctelium keeps trying if needed.
 	int32_t error;
 	// LogLevel is the level of an OCTELIUM_EVENT_LOG.
 	uint32_t log_level;
@@ -379,7 +406,8 @@ typedef struct {
 	// Message is the message of an OCTELIUM_EVENT_LOG or the error message of
 	// an OCTELIUM_EVENT_STATE. It can be NULL.
 	const char *message;
-	// NetworkInfo is only set for an OCTELIUM_EVENT_NETWORK.
+	// NetworkInfo is only set for an OCTELIUM_EVENT_NETWORK. It is NULL once the
+	// interface no longer exists.
 	const octelium_network_info_t *network_info;
 } octelium_event_t;
 
@@ -392,7 +420,9 @@ typedef struct {
 	// Revision is identical to that of the last OCTELIUM_EVENT_STATE.
 	uint64_t revision;
 	// TX is all the traffic read from the tunnel interface including the packets
-	// that are dropped afterwards.
+	// that are dropped afterwards. The counters are those of the interface itself
+	// if it is implemented by the kernel, hence they also include the overhead of
+	// WireGuard while they do not include the dropped packets.
 	uint64_t tx_packets;
 	uint64_t tx_bytes;
 	// RX is the traffic of the Gateways that is written to the tunnel interface.
@@ -420,9 +450,10 @@ typedef void (*octelium_request_fn)(void *ctx, uint64_t request_id,
 	const octelium_request_t *request);
 
 // octelium_protect_socket_fn excludes a transport socket from the tunnel
-// before it is used (i.e. VpnService.protect on Android). It returns zero on
-// success.
-typedef int32_t (*octelium_protect_socket_fn)(void *ctx, int32_t fd);
+// before it is used (i.e. VpnService.protect on Android). The socket is a file
+// descriptor or a SOCKET on Windows whose bits are preserved. It returns zero
+// on success.
+typedef int32_t (*octelium_protect_socket_fn)(void *ctx, intptr_t socket);
 
 // octelium_read_packets_fn asks the host to read the next packets of the tunnel
 // interface (i.e. NEPacketTunnelFlow.readPackets on iOS and macOS). The host
@@ -443,19 +474,22 @@ typedef struct {
 	octelium_event_fn on_event;
 	// OnRequest is required.
 	octelium_request_fn on_request;
-	// ProtectSocket is optional.
+	// ProtectSocket is optional. It is not invoked for the sockets of the kernel.
 	octelium_protect_socket_fn protect_socket;
 	// ReadPackets and WritePackets are set by the hosts whose tunnel interface
-	// has no file descriptor (i.e. iOS and macOS). They are only supported in the
-	// HOST platform mode and they must be set together.
+	// has no file descriptor (i.e. iOS, macOS and Windows). They are only
+	// supported in the HOST platform mode and they must be set together. They are
+	// required in the HOST platform mode on Windows.
 	octelium_read_packets_fn read_packets;
 	octelium_write_packets_fn write_packets;
 	uint32_t platform;
 	uint32_t log_level;
 	// DeviceName is the name of the tunnel interface in the NATIVE platform
-	// mode. It defaults to "octelium" on Linux. On macOS, it must be either
-	// "utunN" or "utun", which is the default, in which case the OS chooses its
-	// number. The actual name is reported via OCTELIUM_EVENT_NETWORK.
+	// mode. It defaults to "octelium" on Linux and Windows. On macOS, it must be
+	// either "utunN" or "utun", which is the default, in which case the OS
+	// chooses its number. The tunnels that exist at the same time on Windows must
+	// have different names. The actual name is reported via
+	// OCTELIUM_EVENT_NETWORK.
 	const char *device_name;
 	// RootCerts are optional PEM-encoded CA certificates that the QUICv0
 	// Gateways are verified against in addition to those of the OS or to the
@@ -509,8 +543,14 @@ int32_t octelium_tunnel_get_stats(uint64_t tunnel, octelium_stats_t *stats);
 
 // octelium_tunnel_free stops the tunnel and releases all its resources. It
 // abandons all the pending requests. In the NATIVE platform mode, it also
-// removes the tunnel interface and reverts the DNS configuration.
+// removes the tunnel interface and reverts the DNS configuration. Whatever could
+// not be reverted, including what belongs to the previous processes, can be
+// removed afterwards via octelium_cleanup, which reports whether it succeeds. On
+// Linux, that includes the WireGuard interfaces of the kernel, which outlive a
+// process that crashes. Whatever belongs to a running process is never removed.
 void octelium_tunnel_free(uint64_t tunnel);
+
+int32_t octelium_cleanup(void);
 
 #ifdef __cplusplus
 }

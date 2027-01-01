@@ -146,7 +146,7 @@ final class LibOcteliumTests: XCTestCase {
         XCTAssertEqual(abiVersionMajor, octelium_abi_version() >> 16)
         XCTAssertEqual(LibOctelium.hostABIVersion, LibOctelium.getABIVersion())
         XCTAssertFalse(LibOctelium.getVersion().isEmpty)
-        XCTAssertEqual("4.0", formatABIVersion(LibOctelium.getABIVersion()))
+        XCTAssertEqual("6.0", formatABIVersion(LibOctelium.getABIVersion()))
         XCTAssertNoThrow(try LibOctelium.checkABI())
     }
 
